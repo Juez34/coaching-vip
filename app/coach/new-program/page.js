@@ -93,11 +93,6 @@ function NewProgramForm() {
     setSelectedStudentRecords(students.find((student) => student.id === studentId)?.personal_records || {});
   };
 
-  const handleStudentChange = (studentId) => {
-    setSelectedStudentId(studentId);
-    setSelectedStudentRecords(students.find((student) => student.id === studentId)?.personal_records || {});
-  };
-
   const handleAddExercise = () => {
     setExercises([
       ...exercises,
