@@ -14,6 +14,7 @@ function NewProgramForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialStudentId = searchParams.get("student");
+  const sourceProgramId = searchParams.get("source");
   const initialScheduledDate = localDateInputValue(searchParams.get("date"));
 
   const [loading, setLoading] = useState(false);
@@ -29,12 +30,24 @@ function NewProgramForm() {
   ]);
 
   useEffect(() => {
-    fetchCoachStudents();
-  }, []);
+    if (!sourceProgramId) return;
+    const loadSourceProgram = async () => {
+      const { data, error } = await supabase.from("programs").select("*, exercises(*)").eq("id", sourceProgramId).single();
+      if (error) {
+        console.error("Erreur de chargement de la séance à dupliquer :", error);
+        return;
+      }
+      setTitle(data.title || "");
+      if (!initialStudentId) setSelectedStudentId(data.student_id || "");
+      setScheduledDate("");
+      const sourceExercises = (data.exercises || []).sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
+      setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "" })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]);
+    };
+    loadSourceProgram();
+  }, [sourceProgramId, initialStudentId]);
 
-  const fetchCoachStudents = async () => {
+  async function fetchCoachStudents() {
     try {
-      setFetchingStudents(true);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         router.replace("/login");
@@ -69,7 +82,11 @@ function NewProgramForm() {
     } finally {
       setFetchingStudents(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    queueMicrotask(fetchCoachStudents);
+  }, []);
 
   const handleStudentChange = (studentId) => {
     setSelectedStudentId(studentId);
@@ -176,7 +193,7 @@ function NewProgramForm() {
 
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl mb-8">
         <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
-          Nouveau Programme
+          {sourceProgramId ? "Dupliquer une séance" : "Nouveau Programme"}
         </span>
         <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
       </div>
@@ -185,7 +202,7 @@ function NewProgramForm() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div>
             <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">
-              Attribuer à l'élève
+              Attribuer à l&apos;élève
             </label>
             <select
               value={selectedStudentId}
@@ -283,7 +300,7 @@ function NewProgramForm() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                    Nom de l'exercice
+                    Nom de l&apos;exercice
                   </label>
                   <input
                     type="text"
@@ -357,6 +374,14 @@ function NewProgramForm() {
             </div>
           );
           })}
+          <button
+            type="button"
+            onClick={handleAddExercise}
+            className="w-full text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-400/10 hover:bg-amber-400/20 px-3 py-2.5 rounded-xl border border-amber-400/20 flex items-center justify-center gap-2 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Ajouter un nouvel exercice</span>
+          </button>
         </div>
 
         <button

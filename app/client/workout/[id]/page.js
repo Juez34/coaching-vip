@@ -20,6 +20,9 @@ export default function WorkoutSessionPage() {
   const [isStarted, setIsStarted] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [timerBaseSeconds, setTimerBaseSeconds] = useState(0);
+  const [timerStartedAt, setTimerStartedAt] = useState(null);
+  const [timerStorageKey, setTimerStorageKey] = useState(null);
 
   // États pour stocker les performances, séries validées et commentaires de l'élève
   const [actualPerformances, setActualPerformances] = useState({});
@@ -27,21 +30,32 @@ export default function WorkoutSessionPage() {
   const [exerciseComments, setExerciseComments] = useState({});
   const [studentComment, setStudentComment] = useState("");
 
-  // Chargement des données de la séance au montage du composant
-  useEffect(() => {
-    if (programId) fetchWorkout();
-  }, [programId]);
-
   // Gestion du chronomètre de la séance
   useEffect(() => {
-    let interval = null;
-    if (isTimerRunning) {
-      interval = setInterval(() => setTimerSeconds((p) => p + 1), 1000);
-    } else {
+    if (!isTimerRunning || !timerStartedAt) return undefined;
+    const updateElapsedTime = () => setTimerSeconds(timerBaseSeconds + Math.max(0, Math.floor((Date.now() - timerStartedAt) / 1000)));
+    const interval = setInterval(updateElapsedTime, 1000);
+    document.addEventListener("visibilitychange", updateElapsedTime);
+    window.addEventListener("focus", updateElapsedTime);
+    return () => {
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", updateElapsedTime);
+      window.removeEventListener("focus", updateElapsedTime);
+    };
+  }, [isTimerRunning, timerStartedAt, timerBaseSeconds]);
+
+  useEffect(() => {
+    if (!timerStorageKey) return;
+    try {
+      if (!isStarted) {
+        localStorage.removeItem(timerStorageKey);
+        return;
+      }
+      localStorage.setItem(timerStorageKey, JSON.stringify({ timerBaseSeconds, isTimerRunning, timerStartedAt }));
+    } catch (storageError) {
+      console.warn("Impossible de sauvegarder le chronomètre :", storageError);
     }
-    return () => clearInterval(interval);
-  }, [isTimerRunning]);
+  }, [timerStorageKey, isStarted, timerBaseSeconds, isTimerRunning, timerStartedAt]);
 
   // Fonction utilitaire pour formater le temps en MM:SS
   const formatTime = (sec) => {
@@ -51,7 +65,7 @@ export default function WorkoutSessionPage() {
   };
 
   // Récupération du programme et de ses exercices depuis Supabase
-  const fetchWorkout = async () => {
+  async function fetchWorkout() {
     try {
       setLoading(true);
       
@@ -62,6 +76,28 @@ export default function WorkoutSessionPage() {
       // 2. Charger les exercices associés triés par ordre
       const { data: exList } = await supabase.from("exercises").select("*").eq("program_id", programId).order("order_index", { ascending: true });
       setExercises(exList || []);
+
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const storageKey = `coaching-vip:workout-timer:${user.id}:${programId}`;
+        setTimerStorageKey(storageKey);
+        try {
+          const savedTimer = JSON.parse(localStorage.getItem(storageKey) || "null");
+          if (savedTimer && Number.isFinite(savedTimer.timerBaseSeconds)) {
+            const restoredSeconds = savedTimer.timerBaseSeconds + (savedTimer.isTimerRunning && Number.isFinite(savedTimer.timerStartedAt)
+              ? Math.max(0, Math.floor((Date.now() - savedTimer.timerStartedAt) / 1000))
+              : 0);
+            const resumedAt = savedTimer.isTimerRunning ? Date.now() : null;
+            setIsStarted(true);
+            setTimerBaseSeconds(restoredSeconds);
+            setTimerSeconds(restoredSeconds);
+            setIsTimerRunning(Boolean(savedTimer.isTimerRunning));
+            setTimerStartedAt(resumedAt);
+          }
+        } catch (storageError) {
+          console.warn("Impossible de restaurer le chronomètre :", storageError);
+        }
+      }
 
       // 3. Initialiser les performances par défaut avec les objectifs initiaux du coach
       const initialPerf = {};
@@ -79,11 +115,34 @@ export default function WorkoutSessionPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  // Chargement des données de la séance au montage du composant
+  useEffect(() => {
+    if (programId) queueMicrotask(fetchWorkout);
+  }, [programId]);
 
   // Déclenchement du démarrage de la séance et du chrono
   const startWorkout = () => {
+    const startedAt = Date.now();
     setIsStarted(true);
+    setIsTimerRunning(true);
+    setTimerBaseSeconds(0);
+    setTimerSeconds(0);
+    setTimerStartedAt(startedAt);
+  };
+
+  const toggleWorkoutTimer = () => {
+    if (isTimerRunning && timerStartedAt) {
+      const elapsed = timerBaseSeconds + Math.max(0, Math.floor((Date.now() - timerStartedAt) / 1000));
+      setTimerBaseSeconds(elapsed);
+      setTimerSeconds(elapsed);
+      setTimerStartedAt(null);
+      setIsTimerRunning(false);
+      return;
+    }
+    setTimerBaseSeconds(timerSeconds);
+    setTimerStartedAt(Date.now());
     setIsTimerRunning(true);
   };
 
@@ -150,7 +209,9 @@ export default function WorkoutSessionPage() {
         {
           program_id: programId,
           user_id: user.id,
-          duration_seconds: timerSeconds,
+          duration_seconds: isTimerRunning && timerStartedAt
+            ? timerBaseSeconds + Math.max(0, Math.floor((Date.now() - timerStartedAt) / 1000))
+            : timerSeconds,
           completed_sets: completedSets,
           actual_performances: formattedPerformances,
           exercise_comments: exerciseComments,
@@ -160,6 +221,13 @@ export default function WorkoutSessionPage() {
       ]);
 
       if (error) throw error;
+      if (timerStorageKey) {
+        try {
+          localStorage.removeItem(timerStorageKey);
+        } catch (storageError) {
+          console.warn("Impossible de supprimer le chronomètre sauvegardé :", storageError);
+        }
+      }
       alert("Séance enregistrée avec succès ! 💪");
       window.location.href = "/client";
     } catch (err) {
@@ -207,7 +275,7 @@ export default function WorkoutSessionPage() {
             className="w-full py-4 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm rounded-xl shadow-xl flex items-center justify-center gap-2 transition-all mt-2 cursor-pointer"
           >
             <Play className="w-5 h-5 fill-slate-950" />
-            <span>COMMENCER L'ENTRAÎNEMENT</span>
+            <span>COMMENCER L&apos;ENTRAÎNEMENT</span>
           </button>
         ) : (
           <div className="bg-slate-950 border border-amber-400/30 rounded-xl p-4 flex items-center justify-between">
@@ -216,7 +284,7 @@ export default function WorkoutSessionPage() {
               <span className="text-2xl font-black font-mono text-white">{formatTime(timerSeconds)}</span>
             </div>
             <button 
-              onClick={() => setIsTimerRunning(!isTimerRunning)} 
+              onClick={toggleWorkoutTimer}
               className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-bold text-white transition-colors cursor-pointer"
             >
               {isTimerRunning ? "Pause" : "Reprendre"}
@@ -244,7 +312,7 @@ export default function WorkoutSessionPage() {
             </div>
 
             {ex.coach_comment && (
-              <p className="text-[11px] text-amber-300/90 bg-amber-400/10 px-2.5 py-1.5 rounded-lg border border-amber-400/20 italic">
+              <p className="whitespace-pre-wrap text-[11px] text-amber-300/90 bg-amber-400/10 px-2.5 py-1.5 rounded-lg border border-amber-400/20 italic">
                 💡 {ex.coach_comment}
               </p>
             )}

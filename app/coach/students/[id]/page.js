@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
 import { 
-  ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, 
+  ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, Copy,
   CheckCircle2, Clock, AlertCircle, ChevronRight 
 } from "lucide-react";
 import Link from "next/link";
@@ -21,13 +21,7 @@ export default function CoachStudentDetailPage() {
   const [sessionView, setSessionView] = useState("calendar");
   const [selectedCalendarDate, setSelectedCalendarDate] = useState("");
 
-  useEffect(() => {
-    if (studentId) {
-      fetchStudentDetails();
-    }
-  }, [studentId]);
-
-  const fetchStudentDetails = async () => {
+  async function fetchStudentDetails() {
     try {
       setLoading(true);
 
@@ -66,7 +60,11 @@ export default function CoachStudentDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    if (studentId) queueMicrotask(fetchStudentDetails);
+  }, [studentId]);
 
   const calendarEvents = [
     ...programs.filter((program) => program.scheduled_at).map((program) => ({
@@ -211,11 +209,8 @@ export default function CoachStudentDetailPage() {
                 : `/coach/programs/${prog.id}/edit`;
 
               return (
-                <Link
-                  key={prog.id}
-                  href={targetUrl}
-                  className="block bg-slate-900 border border-slate-800 hover:border-amber-400/50 rounded-2xl p-5 shadow-md transition-all group cursor-pointer space-y-3"
-                >
+                <div key={prog.id} className="bg-slate-900 border border-slate-800 hover:border-amber-400/50 rounded-2xl p-5 shadow-md transition-all space-y-3">
+                <Link href={targetUrl} className="block group cursor-pointer space-y-3">
                   <div className="flex justify-between items-start gap-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -282,6 +277,10 @@ export default function CoachStudentDetailPage() {
                     </div>
                   )}
                 </Link>
+                <Link href={`/coach/new-program?source=${prog.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
+                  <Copy className="w-3.5 h-3.5" /> Dupliquer la séance
+                </Link>
+                </div>
               );
             })}
           </div>

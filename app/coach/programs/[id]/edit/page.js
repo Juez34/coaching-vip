@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 import DatePickerField from "../../../../../components/DatePickerField";
+import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
 
 function EditProgramForm() {
   const { id: programId } = useParams();
@@ -17,15 +18,11 @@ function EditProgramForm() {
   const [title, setTitle] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
   const [studentId, setStudentId] = useState(null);
+  const [students, setStudents] = useState([]);
+  const [studentRecords, setStudentRecords] = useState({});
   const [exercises, setExercises] = useState([]);
 
-  useEffect(() => {
-    if (programId) {
-      fetchProgramData();
-    }
-  }, [programId]);
-
-  const fetchProgramData = async () => {
+  async function fetchProgramData() {
     try {
       setLoading(true);
 
@@ -54,6 +51,15 @@ function EditProgramForm() {
       setScheduledDate(localDateInputValue(program.scheduled_at));
       setStudentId(program.student_id);
 
+      const { data: { user } } = await supabase.auth.getUser();
+      const { data: assignments } = await supabase.from("student_coaches").select("student_id").eq("coach_id", user.id);
+      const studentIds = (assignments || []).map((assignment) => assignment.student_id);
+      if (studentIds.length) {
+        const { data: profiles } = await supabase.from("profiles").select("id, full_name, email, personal_records").in("id", studentIds).order("full_name", { ascending: true });
+        setStudents(profiles || []);
+        setStudentRecords(profiles?.find((profile) => profile.id === program.student_id)?.personal_records || {});
+      }
+
       // Tri des exercices par order_index ou id
       const sortedExercises = (program.exercises || []).sort(
         (a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id)
@@ -66,22 +72,33 @@ function EditProgramForm() {
               name: ex.name,
               sets: ex.sets,
               reps: ex.reps,
+              target_weight: ex.target_weight || "",
+              coach_comment: ex.coach_comment || "",
             }))
-          : [{ name: "", sets: 3, reps: "10-12" }]
+          : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]
       );
     } catch (err) {
       console.error("Erreur de chargement du programme :", err);
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    if (programId) queueMicrotask(fetchProgramData);
+  }, [programId]);
 
   const handleAddExercise = () => {
-    setExercises([...exercises, { name: "", sets: 3, reps: "10-12" }]);
+    setExercises([...exercises, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]);
   };
 
   const handleRemoveExercise = (index) => {
     setExercises(exercises.filter((_, i) => i !== index));
+  };
+
+  const handleStudentChange = (nextStudentId) => {
+    setStudentId(nextStudentId);
+    setStudentRecords(students.find((student) => student.id === nextStudentId)?.personal_records || {});
   };
 
   const handleExerciseChange = (index, field, value) => {
@@ -111,6 +128,7 @@ function EditProgramForm() {
         .from("programs")
         .update({
           title: title.trim(),
+          student_id: studentId,
           scheduled_at: scheduledDate ? new Date(`${scheduledDate}T12:00:00`).toISOString() : null,
         })
         .eq("id", programId);
@@ -130,8 +148,10 @@ function EditProgramForm() {
         const exercisesToInsert = validExercises.map((ex, idx) => ({
           program_id: programId,
           name: ex.name.trim(),
-          sets: parseInt(ex.sets, 10) || 1,
-          reps: ex.reps || "",
+          sets: ex.sets ? String(ex.sets) : "3",
+          reps: ex.reps ? String(ex.reps) : "10",
+          target_weight: ex.target_weight ? String(ex.target_weight) : null,
+          coach_comment: ex.coach_comment?.trim() || null,
           order_index: idx,
         }));
 
@@ -161,7 +181,7 @@ function EditProgramForm() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-2xl mx-auto pb-24">
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-3xl mx-auto pb-24">
       <Link
         href={studentId ? `/coach/students/${studentId}` : "/coach"}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6"
@@ -182,7 +202,7 @@ function EditProgramForm() {
           <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
           <h2 className="text-base font-bold text-white">Séance déjà effectuée</h2>
           <p className="text-xs text-slate-400">
-            L'élève a déjà réalisé cet entraînement et soumis son bilan. La modification est verrouillée.
+            L&apos;élève a déjà réalisé cet entraînement et soumis son bilan. La modification est verrouillée.
           </p>
           <Link
             href={studentId ? `/coach/students/${studentId}` : "/coach"}
@@ -192,8 +212,25 @@ function EditProgramForm() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Attribuer à l&apos;élève</label>
+              <select value={studentId || ""} onChange={(e) => handleStudentChange(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                {students.map((student) => <option key={student.id} value={student.id}>{student.full_name || student.email}</option>)}
+              </select>
+            </div>
+            {PERSONAL_RECORD_EXERCISES.some(({ key }) => hasPersonalRecord(getPersonalRecord(studentRecords, key))) && (
+              <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3" aria-label="Records personnels de l’élève">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-300">Records personnels de l’élève</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {PERSONAL_RECORD_EXERCISES.filter(({ key }) => hasPersonalRecord(getPersonalRecord(studentRecords, key))).map((lift) => {
+                    const record = getPersonalRecord(studentRecords, lift.key);
+                    return <span key={lift.key} className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1 text-[10px] text-slate-200"><strong>{lift.label}</strong>{record.weight && ` · ${record.weight} kg`}{record.reps && ` × ${record.reps} reps`}</span>;
+                  })}
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-bold uppercase text-slate-400 mb-2">
                 Titre du programme / Séance
@@ -273,6 +310,15 @@ function EditProgramForm() {
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
                       />
                     </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Poids cible (kg) - Optionnel</label>
+                      <input type="text" placeholder="Ex: 60" value={ex.target_weight || ""} onChange={(e) => handleExerciseChange(index, "target_weight", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+                      {findPersonalRecord(ex.name, studentRecords)?.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(findPersonalRecord(ex.name, studentRecords).weight))} className="mt-1.5 text-[10px] font-bold text-amber-300">Utiliser le record ({findPersonalRecord(ex.name, studentRecords).weight} kg)</button>}
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Consignes / Commentaires du coach</label>
+                      <textarea rows={3} placeholder="Ex: Tempo 3-0-1, bien contrôler la descente." value={ex.coach_comment || ""} onChange={(e) => handleExerciseChange(index, "coach_comment", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
+                    </div>
                     <div>
                       <input
                         type="number"
@@ -300,6 +346,7 @@ function EditProgramForm() {
                   </div>
                 </div>
               ))}
+              <button type="button" onClick={handleAddExercise} className="w-full text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-400/10 px-3 py-2.5 rounded-xl border border-amber-400/20 flex items-center justify-center gap-2"><Plus className="w-4 h-4" />Ajouter un nouvel exercice</button>
             </div>
           </div>
 
