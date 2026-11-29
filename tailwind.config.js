@@ -7,7 +7,6 @@ module.exports = {
   theme: {
     extend: {
       colors: {
- /tmp/cvip-release/tailwind.config.js
         slate: {
           50: "#f7f6f4",
           100: "#ebe8e4",
