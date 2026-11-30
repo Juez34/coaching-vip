@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
 import { 
-  ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, Copy,
+  ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, Copy, Download, TrendingUp,
   CheckCircle2, Clock, AlertCircle, ChevronRight 
 } from "lucide-react";
 import Link from "next/link";
@@ -69,7 +69,7 @@ export default function CoachStudentDetailPage() {
   }, [studentId]);
 
   const calendarEvents = [
-    ...programs.filter((program) => program.scheduled_at).map((program) => ({
+    ...programs.filter((program) => program.scheduled_at && !logs.some((log) => log.program_id === program.id)).map((program) => ({
       id: `program-${program.id}`,
       title: program.title,
       date: program.scheduled_at,
@@ -178,13 +178,16 @@ export default function CoachStudentDetailPage() {
           </div>
         </div>
 
-        <Link
-          href={`/coach/new-program?student=${studentId}${selectedCalendarDate ? `&date=${selectedCalendarDate}` : ""}`}
-          className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md w-full sm:w-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Créer une séance</span>
-        </Link>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href={`/coach/students/${studentId}/progress`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/40 hover:text-amber-300"><TrendingUp className="h-4 w-4" />Suivi & export Calc</Link>
+          <Link
+            href={`/coach/new-program?student=${studentId}${selectedCalendarDate ? `&date=${selectedCalendarDate}` : ""}`}
+            className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Créer une séance</span>
+          </Link>
+        </div>
       </div>
 
       {/* Section des Séances */}
@@ -294,6 +297,9 @@ export default function CoachStudentDetailPage() {
                 </Link>
                 <Link href={`/coach/new-program?source=${prog.id}&student=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
                   <Copy className="w-3.5 h-3.5" /> Dupliquer la séance
+                </Link>
+                <Link href={`/coach/programs/${prog.id}/export`} className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Exporter cette séance en PDF">
+                  <Download className="w-3.5 h-3.5" /> PDF
                 </Link>
                 </div>
               );

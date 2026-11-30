@@ -4,6 +4,7 @@ import { supabase } from "../../../../lib/supabase";
 import { Check, ArrowLeft, Timer, Play, Loader2, ChevronRight, MessageSquare, Dumbbell } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { getExerciseFormat, isOpenFormatExercise } from "../../../../lib/exerciseFormat";
 
 export default function WorkoutSessionPage() {
   // Récupération de l'ID du programme depuis l'URL dynamique
@@ -190,7 +191,7 @@ export default function WorkoutSessionPage() {
 
           setsData.push({
             set_index: i + 1,
-            reps: perf.reps || ex.reps || "-",
+            reps: perf.reps || (isOpenFormatExercise(ex.name) ? "-" : ex.reps || "-"),
             weight: perf.weight || ex.target_weight || null,
             completed: isDone
           });
@@ -209,6 +210,7 @@ export default function WorkoutSessionPage() {
         {
           program_id: programId,
           user_id: user.id,
+          completed_at: program?.user_id && program?.scheduled_at ? program.scheduled_at : new Date().toISOString(),
           duration_seconds: isTimerRunning && timerStartedAt
             ? timerBaseSeconds + Math.max(0, Math.floor((Date.now() - timerStartedAt) / 1000))
             : timerSeconds,
@@ -300,7 +302,8 @@ export default function WorkoutSessionPage() {
         </h2>
 
         {exercises.map((ex, idx) => {
-          const isWod = ex.name.toLowerCase().includes("wod");
+          const exerciseFormat = getExerciseFormat(ex.name);
+          const isSpecial = exerciseFormat !== "standard";
           return (
           <div key={ex.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2 shadow-sm">
             <div className="flex justify-between items-center">
@@ -309,7 +312,7 @@ export default function WorkoutSessionPage() {
                 <h3 className="font-bold text-sm text-white">{ex.name}</h3>
               </div>
               <span className="text-[11px] font-medium text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 whitespace-pre-wrap">
-                {isWod ? ex.reps : `${ex.sets} séries • ${ex.reps} reps ${ex.target_weight ? `• ${ex.target_weight} kg` : ""}`}
+                {isSpecial ? ex.reps : `${ex.sets} séries • ${ex.reps} reps ${ex.target_weight ? `• ${ex.target_weight} kg` : ""}`}
               </span>
             </div>
 
@@ -339,9 +342,9 @@ export default function WorkoutSessionPage() {
                         </button>
                       </div>
 
-                      <div className={`grid ${isWod ? "grid-cols-1" : "grid-cols-2"} gap-2`}>
+                      <div className={`grid ${isSpecial ? "grid-cols-1" : "grid-cols-2"} gap-2`}>
                         <div>
-                          {isWod ? <textarea rows={2} value={perf.reps || ""} onChange={(e) => handlePerfChange(ex.id, setIdx, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-md py-1 px-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" placeholder="Résultat / temps / score du WOD" /> :
+                          {isSpecial ? <textarea rows={2} value={perf.reps || ""} onChange={(e) => handlePerfChange(ex.id, setIdx, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-md py-1 px-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" placeholder={exerciseFormat === "wod" ? "Résultat / temps / score du WOD" : "Détails réalisés pour l’échauffement"} /> :
                           <input
                             type="text"
                             value={perf.reps}
@@ -350,7 +353,7 @@ export default function WorkoutSessionPage() {
                             placeholder={`Reps (${ex.reps})`}
                           />}
                         </div>
-                        {!isWod && <div>
+                        {!isSpecial && <div>
                           <input
                             type="text"
                             value={perf.weight}

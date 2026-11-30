@@ -62,7 +62,7 @@ export default function ClientDashboardPage() {
   };
 
   const calendarEvents = [
-    ...programs.filter((program) => program.scheduled_at).map((program) => ({
+    ...programs.filter((program) => program.scheduled_at && !workoutLogs.some((log) => log.program_id === program.id)).map((program) => ({
       id: `program-${program.id}`,
       title: program.title,
       date: program.scheduled_at,
