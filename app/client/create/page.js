@@ -8,7 +8,7 @@ export default function ClientCreateWorkoutPage() {
   const [title, setTitle] = useState("");
   const [coachNote, setCoachNote] = useState("");
   const [exercises, setExercises] = useState([
-    { name: "", sets: 4, reps: "10-12", target_weight: "20kg" }
+    { name: "", sets: 4, reps: "10-12", target_weight: "20kg", superset_group: null }
   ]);
   const [loading, setLoading] = useState(false);
 
@@ -16,13 +16,27 @@ export default function ClientCreateWorkoutPage() {
   const addExerciseField = () => {
     setExercises([
       ...exercises,
-      { name: "", sets: 4, reps: "10-12", target_weight: "20kg" }
+      { name: "", sets: 4, reps: "10-12", target_weight: "20kg", superset_group: null }
     ]);
+  };
+
+  const addSupersetExercise = (index) => {
+    const group = exercises[index].superset_group || `superset-${Date.now()}-${Math.random()}`;
+    const updated = [...exercises];
+    updated[index] = { ...updated[index], superset_group: group };
+    const lastIndex = updated.reduce((last, exercise, current) => exercise.superset_group === group ? current : last, index);
+    updated.splice(lastIndex + 1, 0, { name: "", sets: 4, reps: "10-12", target_weight: "20kg", superset_group: group });
+    setExercises(updated);
   };
 
   // Supprimer un champ d'exercice de la liste
   const removeExerciseField = (index) => {
-    setExercises(exercises.filter((_, i) => i !== index));
+    const updated = exercises.filter((_, i) => i !== index);
+    const group = exercises[index].superset_group;
+    if (group && updated.filter((exercise) => exercise.superset_group === group).length === 1) {
+      updated.forEach((exercise) => { if (exercise.superset_group === group) exercise.superset_group = null; });
+    }
+    setExercises(updated);
   };
 
   // Sauvegarde de la séance personnelle de l'élève
@@ -49,16 +63,25 @@ export default function ClientCreateWorkoutPage() {
       if (progErr) throw progErr;
 
       // 2. Insérer les exercices associés
+      let nextOrderIndex = 0;
+      const orderByGroup = new Map();
       const exToInsert = exercises
         .filter((ex) => ex.name.trim() !== "")
-        .map((ex, idx) => ({
+        .map((ex, idx) => {
+          let order_index;
+          if (ex.superset_group) {
+            if (!orderByGroup.has(ex.superset_group)) orderByGroup.set(ex.superset_group, nextOrderIndex++);
+            order_index = orderByGroup.get(ex.superset_group);
+          } else order_index = nextOrderIndex++;
+          const isWod = ex.name.toLowerCase().includes("wod");
+          return {
           program_id: progData.id,
           name: ex.name,
-          sets: parseInt(ex.sets) || 3,
+          sets: isWod ? 1 : parseInt(ex.sets) || 3,
           reps: ex.reps,
-          target_weight: ex.target_weight,
-          order_index: idx
-        }));
+          target_weight: isWod ? null : ex.target_weight,
+          order_index
+        }; });
 
       if (exToInsert.length > 0) {
         const { error: exErr } = await supabase.from("exercises").insert(exToInsert);
@@ -125,10 +148,15 @@ export default function ClientCreateWorkoutPage() {
             </h2>
           </div>
 
-          {exercises.map((ex, idx) => (
-            <div key={idx} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg relative">
+          <div className="flex flex-wrap gap-3">
+          {exercises.map((ex, idx) => {
+            const isWod = ex.name.toLowerCase().includes("wod");
+            return (
+            <div key={idx} className={`bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg relative ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}>
               <div className="flex justify-between items-center">
-                <span className="text-xs font-black text-amber-400 uppercase">Exercice {idx + 1}</span>
+                <span className="text-xs font-black text-amber-400 uppercase">{ex.superset_group ? "Superset · " : "Exercice · "}{idx + 1}</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => addSupersetExercise(idx)} aria-label="Ajouter un exercice au superset" title="Ajouter un exercice au superset" className="rounded-full border border-amber-400/30 p-1.5 text-amber-300 hover:bg-amber-400/10"><Plus className="h-3.5 w-3.5" /></button>
                 {exercises.length > 1 && (
                   <button
                     type="button"
@@ -138,6 +166,7 @@ export default function ClientCreateWorkoutPage() {
                     <Trash2 className="w-4 h-4" />
                   </button>
                 )}
+                </div>
               </div>
 
               <input
@@ -153,8 +182,8 @@ export default function ClientCreateWorkoutPage() {
                 required
               />
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
+              <div className="grid grid-cols-2 gap-2">
+                {!isWod && <div>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">Séries</label>
                   <input
                     type="number"
@@ -166,21 +195,20 @@ export default function ClientCreateWorkoutPage() {
                     }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />
-                </div>
-                <div>
-                  <label className="block text-[9px] uppercase text-slate-400 mb-1">Répétitions</label>
-                  <input
-                    type="text"
-                    value={ex.reps}
+                </div>}
+                <div className={isWod ? "col-span-2" : ""}>
+                  <label className="block text-[9px] uppercase text-slate-400 mb-1">{isWod ? "Contenu du WOD" : "Répétitions"}</label>
+                  {isWod ? <textarea rows={3} placeholder="Décrivez le format et le contenu du WOD" value={ex.reps} onChange={(e) => { const updated = [...exercises]; updated[idx].reps = e.target.value; setExercises(updated); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white resize-y" /> : <input
+                    type="text" value={ex.reps}
                     onChange={(e) => {
                       const updated = [...exercises];
                       updated[idx].reps = e.target.value;
                       setExercises(updated);
                     }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
-                  />
+                  />}
                 </div>
-                <div>
+                {!isWod && <div>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">Charge cible</label>
                   <input
                     type="text"
@@ -192,10 +220,11 @@ export default function ClientCreateWorkoutPage() {
                     }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />
-                </div>
+                </div>}
               </div>
             </div>
-          ))}
+          ); })}
+          </div>
 
           <button
             type="button"
