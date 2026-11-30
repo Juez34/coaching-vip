@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download, Dumbbell, Loader2, Printer } from "lucide-react";
 import { supabase } from "../../../../../lib/supabase";
 import { getExerciseFormat } from "../../../../../lib/exerciseFormat";
@@ -14,10 +14,13 @@ function slug(value) {
 
 export default function ExportWorkoutPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const programId = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const logId = searchParams.get("log");
   const [loading, setLoading] = useState(true);
   const [program, setProgram] = useState(null);
   const [student, setStudent] = useState(null);
+  const [workoutLog, setWorkoutLog] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -29,9 +32,14 @@ export default function ExportWorkoutPage() {
         const profileId = data.student_id || data.user_id;
         const { data: profile, error: profileError } = await supabase.from("profiles").select("full_name, first_name, last_name").eq("id", profileId).maybeSingle();
         if (profileError) throw profileError;
+        let logQuery = supabase.from("workout_logs").select("id, completed_at, created_at, duration_seconds, actual_performances, exercise_comments, student_comment");
+        logQuery = logId ? logQuery.eq("id", logId) : logQuery.eq("program_id", programId).order("completed_at", { ascending: false }).limit(1);
+        const { data: logs, error: logError } = await logQuery;
+        if (logError) throw logError;
         if (!active) return;
         setProgram(data);
         setStudent(profile);
+        setWorkoutLog(Array.isArray(logs) ? logs[0] || null : logs);
       } catch (loadError) {
         if (active) setError(loadError.message || "La séance n’a pas pu être chargée.");
       } finally {
@@ -40,16 +48,16 @@ export default function ExportWorkoutPage() {
     }
     if (programId) load();
     return () => { active = false; };
-  }, [programId]);
+  }, [programId, logId]);
 
   const filename = useMemo(() => {
     if (!program) return "coaching_vip_seance";
     const name = student?.last_name && student?.first_name
       ? `${slug(student.last_name)}_${slug(student.first_name)}`
       : slug(student?.full_name);
-    const date = localDateInputValue(program.scheduled_at || program.created_at) || "sans_date";
+    const date = localDateInputValue(workoutLog?.completed_at || workoutLog?.created_at || program.scheduled_at || program.created_at) || "sans_date";
     return `${name}_${date}`;
-  }, [program, student]);
+  }, [program, student, workoutLog]);
 
   useEffect(() => {
     if (!program) return undefined;
@@ -76,7 +84,13 @@ export default function ExportWorkoutPage() {
   if (error || !program) return <main className="min-h-screen bg-slate-950 p-6 text-sm text-rose-300">{error || "Séance introuvable."}</main>;
 
   const studentName = student?.full_name || [student?.first_name, student?.last_name].filter(Boolean).join(" ") || "Élève";
-  const sessionDate = program.scheduled_at || program.created_at;
+  let rawPerformances = workoutLog?.actual_performances;
+  if (typeof rawPerformances === "string") { try { rawPerformances = JSON.parse(rawPerformances); } catch { rawPerformances = []; } }
+  const performances = Array.isArray(rawPerformances) ? rawPerformances : Object.values(rawPerformances || {}).filter((value) => value && typeof value === "object");
+  let rawComments = workoutLog?.exercise_comments;
+  if (typeof rawComments === "string") { try { rawComments = JSON.parse(rawComments); } catch { rawComments = {}; } }
+  const exerciseComments = rawComments || {};
+  const sessionDate = workoutLog?.completed_at || workoutLog?.created_at || program.scheduled_at || program.created_at;
   const formattedDate = sessionDate ? new Date(sessionDate).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Date non renseignée";
 
   return (
@@ -92,9 +106,10 @@ export default function ExportWorkoutPage() {
             <div><p className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-400">COACHING VIP</p><h1 className="mt-3 text-3xl font-black">{program.title}</h1><p className="mt-1 text-sm text-slate-300">Séance préparée pour {studentName}</p></div>
             <div className="pdf-badge rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 text-amber-300"><Dumbbell className="h-6 w-6" /></div>
           </div>
-          <div className="mt-6 border-t border-slate-700 pt-3 text-xs capitalize text-slate-300">{formattedDate}</div>
+            <div className="mt-6 border-t border-slate-700 pt-3 text-xs capitalize text-slate-300">{formattedDate}{workoutLog && " · Séance réalisée"}</div>
         </header>
         <section className="space-y-4 p-6 sm:p-10">
+          {workoutLog && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">Séance réalisée{workoutLog.duration_seconds ? ` · ${Math.floor(workoutLog.duration_seconds / 60)} min` : ""}</div>}
           {program.coach_note && <div className="rounded-xl border-l-4 border-amber-400 bg-amber-50 p-4"><p className="text-[10px] font-black uppercase tracking-wide text-amber-800">Note du coach</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{program.coach_note}</p></div>}
           {exerciseGroups.map((group, groupIndex) => <div key={group.key} className="pdf-exercise">
             {group.isSuperset && <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-amber-700">Superset {groupIndex + 1}</p>}
@@ -107,11 +122,22 @@ export default function ExportWorkoutPage() {
                   <p className="mt-2 text-xs font-semibold text-slate-600">{isSpecial ? (format === "wod" ? "WOD" : "Échauffement") : `${exercise.sets || "—"} séries · ${exercise.reps || "—"} répétitions${exercise.target_weight ? ` · ${exercise.target_weight} kg` : ""}`}</p>
                   {isSpecial && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{exercise.reps}</p>}
                   {exercise.coach_comment && <div className="mt-3 whitespace-pre-wrap border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-600">{exercise.coach_comment}</div>}
+                  {workoutLog && (() => {
+                    const performance = performances.find((item) => String(item.exercise_id) === String(exercise.id) || String(item.name || "").toLowerCase() === String(exercise.name || "").toLowerCase());
+                    const sets = Array.isArray(performance?.sets) ? performance.sets : [];
+                    const note = performance?.comment || exerciseComments[exercise.id];
+                    return <div className="mt-3 border-t border-slate-100 pt-2">
+                      <p className="text-[10px] font-black uppercase tracking-wide text-emerald-800">Résultats de l’élève</p>
+                      {sets.length ? <ul className="mt-1 space-y-1 text-xs text-slate-700">{sets.map((set, index) => <li key={index}>Série {set.set_index || index + 1} · {set.completed ? "Validée" : "Non validée"} · {set.reps || "—"}{set.weight ? ` · ${set.weight} kg` : ""}</li>)}</ul> : <p className="mt-1 text-xs text-slate-500">Aucun détail de série saisi.</p>}
+                      {note && <p className="mt-2 whitespace-pre-wrap text-xs italic text-slate-600">Note de l’élève : {note}</p>}
+                    </div>;
+                  })()}
                 </section>;
               })}
             </div>
           </div>)}
           {!exerciseGroups.length && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Aucun exercice ajouté.</p>}
+          {workoutLog?.student_comment && <div className="rounded-xl border-l-4 border-sky-500 bg-sky-50 p-4"><p className="text-[10px] font-black uppercase tracking-wide text-sky-800">Commentaire de l’élève</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{workoutLog.student_comment}</p></div>}
         </section>
         <footer className="border-t border-slate-200 px-7 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-400 sm:px-10">Coaching VIP · Programme d’entraînement</footer>
       </article>
