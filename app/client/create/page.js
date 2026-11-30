@@ -1,14 +1,14 @@
 "use client";
 import React, { useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { Plus, ArrowLeft, Loader2, Dumbbell, Trash2 } from "lucide-react";
+import { Plus, ArrowLeft, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
 
 export default function ClientCreateWorkoutPage() {
   const [title, setTitle] = useState("");
   const [coachNote, setCoachNote] = useState("");
   const [exercises, setExercises] = useState([
-    { name: "", sets: 4, reps: "10-12", target_weight: "20kg", superset_group: null }
+    { name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }
   ]);
   const [loading, setLoading] = useState(false);
 
@@ -16,7 +16,7 @@ export default function ClientCreateWorkoutPage() {
   const addExerciseField = () => {
     setExercises([
       ...exercises,
-      { name: "", sets: 4, reps: "10-12", target_weight: "20kg", superset_group: null }
+      { name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }
     ]);
   };
 
@@ -25,7 +25,7 @@ export default function ClientCreateWorkoutPage() {
     const updated = [...exercises];
     updated[index] = { ...updated[index], superset_group: group };
     const lastIndex = updated.reduce((last, exercise, current) => exercise.superset_group === group ? current : last, index);
-    updated.splice(lastIndex + 1, 0, { name: "", sets: 4, reps: "10-12", target_weight: "20kg", superset_group: group });
+    updated.splice(lastIndex + 1, 0, { name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: group });
     setExercises(updated);
   };
 
@@ -80,6 +80,7 @@ export default function ClientCreateWorkoutPage() {
           sets: isWod ? 1 : parseInt(ex.sets) || 3,
           reps: ex.reps,
           target_weight: isWod ? null : ex.target_weight,
+          coach_comment: ex.coach_comment?.trim() || null,
           order_index
         }; });
 
@@ -221,6 +222,11 @@ export default function ClientCreateWorkoutPage() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />
                 </div>}
+              </div>
+
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-[9px] uppercase text-slate-400"><MessageSquare className="h-3 w-3 text-amber-400" />Note</label>
+                <textarea rows={2} placeholder="Note personnelle sur cet exercice" value={ex.coach_comment || ""} onChange={(e) => { const updated = [...exercises]; updated[idx].coach_comment = e.target.value; setExercises(updated); }} className="w-full resize-y rounded-xl border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
               </div>
             </div>
           ); })}
