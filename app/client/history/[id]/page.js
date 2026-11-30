@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
 import { 
   ArrowLeft, Loader2, Clock, Dumbbell, 
-  ChevronDown, ChevronUp, CheckCircle2, AlertCircle, MessageSquare, Play 
+  ChevronDown, ChevronUp, CheckCircle2, AlertCircle, MessageSquare, Play, Download 
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -188,6 +188,7 @@ export default function ClientProgramHistoryPage() {
 
                 {isOpen && (
                   <div className="p-4 sm:p-5 border-t border-slate-800 space-y-4 bg-slate-950/50">
+                    <Link href={`/client/history/${programId}/export?log=${session.id}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-4 w-4" />Imprimer / enregistrer en PDF</Link>
                     {session.student_comment && (
                       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
                         <span className="font-bold text-amber-400 flex items-center gap-1.5">

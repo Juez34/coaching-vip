@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus
+  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus, Download
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -64,6 +64,7 @@ export default function ClientDashboardPage() {
   const calendarEvents = [
     ...programs.filter((program) => program.scheduled_at && !workoutLogs.some((log) => log.program_id === program.id)).map((program) => ({
       id: `program-${program.id}`,
+      programId: program.id,
       title: program.title,
       date: program.scheduled_at,
       kind: "assigned",
@@ -77,6 +78,8 @@ export default function ClientDashboardPage() {
       const program = programs.find((item) => item.id === log.program_id);
       return {
         id: `workout-${log.id}`,
+        programId: log.program_id,
+        log,
         title: program?.title || "Séance libre",
         date: log.completed_at || log.created_at,
         kind: "completed",
@@ -159,11 +162,8 @@ export default function ClientDashboardPage() {
                 : `/client/workout/${prog.id}`;
 
               return (
-                <Link
-                  key={prog.id}
-                  href={targetUrl}
-                  className="block bg-slate-900 border border-slate-800 hover:border-amber-400/50 rounded-2xl p-5 shadow-md transition-all group cursor-pointer space-y-3"
-                >
+                <div key={prog.id} className="block bg-slate-900 border border-slate-800 hover:border-amber-400/50 rounded-2xl p-5 shadow-md transition-all group space-y-3">
+                <Link href={targetUrl} className="block space-y-3">
                   <div className="flex justify-between items-start gap-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -212,6 +212,9 @@ export default function ClientDashboardPage() {
                     </div>
                   )}
                 </Link>
+                {programLogs.map((log) => <Link key={log.id} href={`/client/history/${prog.id}/export?log=${log.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />PDF · {new Date(log.completed_at || log.created_at).toLocaleDateString("fr-FR")}</Link>)}
+                {!isDone && <Link href={`/client/history/${prog.id}/export`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
+                </div>
               );
             })}
           </div>

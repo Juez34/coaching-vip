@@ -118,6 +118,7 @@ function SessionCard({ event, isCoach, onDuplicate }) {
       {isCoach && completed && event.log && <ResultSummary log={event.log} exercises={exercises} reviewColor={reviewStatus.color} />}
       </Link>
       {isCoach && event.programId && <Link href={`/coach/programs/${event.programId}/export${event.log?.id ? `?log=${event.log.id}` : ""}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
+      {!isCoach && event.programId && <Link href={`/client/history/${event.programId}/export${event.log?.id ? `?log=${event.log.id}` : ""}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Imprimer / enregistrer en PDF</Link>}
       {isCoach && event.programId && onDuplicate && <button type="button" onClick={() => onDuplicate(event)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Copy className="h-3 w-3" />Dupliquer</button>}
     </div>
   );
