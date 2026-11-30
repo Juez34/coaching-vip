@@ -64,6 +64,7 @@ function EditProgramForm() {
       const sortedExercises = (program.exercises || []).sort(
         (a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id)
       );
+      const orderCounts = sortedExercises.reduce((counts, exercise) => ({ ...counts, [exercise.order_index]: (counts[exercise.order_index] || 0) + 1 }), {});
 
       setExercises(
         sortedExercises.length > 0
@@ -74,6 +75,7 @@ function EditProgramForm() {
               reps: ex.reps,
               target_weight: ex.target_weight || "",
               coach_comment: ex.coach_comment || "",
+              superset_group: orderCounts[ex.order_index] > 1 ? `group-${ex.order_index}` : null,
             }))
           : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]
       );
@@ -89,11 +91,25 @@ function EditProgramForm() {
   }, [programId]);
 
   const handleAddExercise = () => {
-    setExercises([...exercises, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]);
+    setExercises([...exercises, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }]);
+  };
+
+  const handleAddSupersetExercise = (index) => {
+    const group = exercises[index].superset_group || `superset-${Date.now()}-${Math.random()}`;
+    const updated = [...exercises];
+    updated[index] = { ...updated[index], superset_group: group };
+    const lastIndex = updated.reduce((last, exercise, current) => exercise.superset_group === group ? current : last, index);
+    updated.splice(lastIndex + 1, 0, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: group });
+    setExercises(updated);
   };
 
   const handleRemoveExercise = (index) => {
-    setExercises(exercises.filter((_, i) => i !== index));
+    const next = exercises.filter((_, i) => i !== index);
+    const group = exercises[index].superset_group;
+    if (group && next.filter((exercise) => exercise.superset_group === group).length === 1) {
+      next.forEach((exercise) => { if (exercise.superset_group === group) exercise.superset_group = null; });
+    }
+    setExercises(next);
   };
 
   const handleStudentChange = (nextStudentId) => {
@@ -145,15 +161,24 @@ function EditProgramForm() {
 
       const validExercises = exercises.filter((ex) => ex.name.trim() !== "");
       if (validExercises.length > 0) {
-        const exercisesToInsert = validExercises.map((ex, idx) => ({
+        let nextOrderIndex = 0;
+        const orderByGroup = new Map();
+        const exercisesToInsert = validExercises.map((ex, idx) => {
+          let order_index;
+          if (ex.superset_group) {
+            if (!orderByGroup.has(ex.superset_group)) orderByGroup.set(ex.superset_group, nextOrderIndex++);
+            order_index = orderByGroup.get(ex.superset_group);
+          } else order_index = nextOrderIndex++;
+          const isWod = ex.name.toLowerCase().includes("wod");
+          return {
           program_id: programId,
           name: ex.name.trim(),
-          sets: ex.sets ? String(ex.sets) : "3",
+          sets: isWod ? "1" : ex.sets ? String(ex.sets) : "3",
           reps: ex.reps ? String(ex.reps) : "10",
-          target_weight: ex.target_weight ? String(ex.target_weight) : null,
+          target_weight: isWod ? null : ex.target_weight ? String(ex.target_weight) : null,
           coach_comment: ex.coach_comment?.trim() || null,
-          order_index: idx,
-        }));
+          order_index,
+        }; });
 
         const { error: insertErr } = await supabase
           .from("exercises")
@@ -276,16 +301,15 @@ function EditProgramForm() {
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="flex flex-wrap gap-3">
               {exercises.map((ex, index) => (
                 <div
                   key={index}
-                  className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 relative"
+                  className={`bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 relative ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
                 >
                   <div className="flex justify-between items-center">
-                    <span className="text-[11px] font-bold uppercase text-slate-500">
-                      Exercice #{index + 1}
-                    </span>
+                    <span className="text-[11px] font-bold uppercase text-slate-500">{ex.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>
+                    <button type="button" onClick={() => handleAddSupersetExercise(index)} aria-label="Ajouter un exercice au superset" title="Ajouter un exercice au superset" className="rounded-full border border-amber-400/30 p-1.5 text-amber-300 hover:bg-amber-400/10"><Plus className="h-3.5 w-3.5" /></button>
                     {exercises.length > 1 && (
                       <button
                         type="button"
@@ -310,17 +334,17 @@ function EditProgramForm() {
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
                       />
                     </div>
-                    <div className="sm:col-span-3">
+                    {!ex.name.toLowerCase().includes("wod") && <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Poids cible (kg) - Optionnel</label>
                       <input type="text" placeholder="Ex: 60" value={ex.target_weight || ""} onChange={(e) => handleExerciseChange(index, "target_weight", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
                       {findPersonalRecord(ex.name, studentRecords)?.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(findPersonalRecord(ex.name, studentRecords).weight))} className="mt-1.5 text-[10px] font-bold text-amber-300">Utiliser le record ({findPersonalRecord(ex.name, studentRecords).weight} kg)</button>}
-                    </div>
+                    </div>}
                     <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Consignes / Commentaires du coach</label>
                       <textarea rows={3} placeholder="Ex: Tempo 3-0-1, bien contrôler la descente." value={ex.coach_comment || ""} onChange={(e) => handleExerciseChange(index, "coach_comment", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
                     </div>
                     <div>
-                      <input
+                      {!ex.name.toLowerCase().includes("wod") && <input
                         type="number"
                         placeholder="Séries"
                         min="1"
@@ -330,10 +354,10 @@ function EditProgramForm() {
                         }
                         required
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
-                      />
+                      />}
                     </div>
-                    <div>
-                      <input
+                    <div className={ex.name.toLowerCase().includes("wod") ? "sm:col-span-3" : ""}>
+                      {ex.name.toLowerCase().includes("wod") ? <textarea rows={3} placeholder="Contenu du WOD" value={ex.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" /> : <input
                         type="text"
                         placeholder="Répétitions"
                         value={ex.reps}
@@ -341,7 +365,7 @@ function EditProgramForm() {
                           handleExerciseChange(index, "reps", e.target.value)
                         }
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
-                      />
+                      />}
                     </div>
                   </div>
                 </div>

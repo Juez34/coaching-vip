@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User 
+  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -40,7 +40,7 @@ export default function ClientDashboardPage() {
       const { data: progsData, error: progsErr } = await supabase
         .from("programs")
         .select("*, exercises(id, name, sets, reps)")
-        .eq("student_id", user.id)
+        .or(`student_id.eq.${user.id},user_id.eq.${user.id}`)
         .order("created_at", { ascending: false });
 
       if (progsErr) throw progsErr;
@@ -135,6 +135,7 @@ export default function ClientDashboardPage() {
             <span>Vos séances d'entraînement ({programs.length})</span>
           </h2>
           <SessionViewToggle view={sessionView} onChange={setSessionView} />
+          <Link href="/client/create" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300"><Plus className="h-4 w-4" />Ajouter une séance libre</Link>
         </div>
 
         {programs.length === 0 && sessionView === "list" ? (

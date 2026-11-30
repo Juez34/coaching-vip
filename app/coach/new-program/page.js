@@ -26,7 +26,7 @@ function NewProgramForm() {
   const [selectedStudentId, setSelectedStudentId] = useState(initialStudentId || "");
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [exercises, setExercises] = useState([
-    { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }
+    { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
 
   useEffect(() => {
@@ -39,9 +39,9 @@ function NewProgramForm() {
       }
       setTitle(data.title || "");
       if (!initialStudentId) setSelectedStudentId(data.student_id || "");
-      setScheduledDate("");
       const sourceExercises = (data.exercises || []).sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
-      setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "" })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]);
+      const counts = sourceExercises.reduce((acc, exercise) => ({ ...acc, [exercise.order_index]: (acc[exercise.order_index] || 0) + 1 }), {});
+      setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment, order_index }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "", superset_group: counts[order_index] > 1 ? `group-${order_index}` : null })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }]);
     };
     loadSourceProgram();
   }, [sourceProgramId, initialStudentId]);
@@ -96,13 +96,27 @@ function NewProgramForm() {
   const handleAddExercise = () => {
     setExercises([
       ...exercises,
-      { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }
+      { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
     ]);
+  };
+
+  const handleAddSupersetExercise = (index) => {
+    const group = exercises[index].superset_group || `superset-${Date.now()}-${Math.random()}`;
+    const updated = [...exercises];
+    updated[index] = { ...updated[index], superset_group: group };
+    const lastIndex = updated.reduce((last, exercise, current) => exercise.superset_group === group ? current : last, index);
+    updated.splice(lastIndex + 1, 0, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: group });
+    setExercises(updated);
   };
 
   const handleRemoveExercise = (index) => {
     if (exercises.length === 1) return;
-    setExercises(exercises.filter((_, i) => i !== index));
+    const next = exercises.filter((_, i) => i !== index);
+    const group = exercises[index].superset_group;
+    if (group && next.filter((exercise) => exercise.superset_group === group).length === 1) {
+      next.forEach((exercise) => { if (exercise.superset_group === group) exercise.superset_group = null; });
+    }
+    setExercises(next);
   };
 
   const handleExerciseChange = (index, field, value) => {
@@ -144,15 +158,25 @@ function NewProgramForm() {
       }
 
       // 2. Préparation des exercices
-      const exercisesToInsert = exercises.map((exo, index) => ({
-        program_id: program.id,
-        name: exo.name.trim() || `Exercice #${index + 1}`,
-        sets: exo.sets ? String(exo.sets) : "3",
-        reps: exo.reps ? String(exo.reps) : "10",
-        target_weight: exo.target_weight ? String(exo.target_weight) : null,
-        coach_comment: exo.coach_comment ? exo.coach_comment.trim() : null,
-        order_index: index
-      }));
+      let nextOrderIndex = 0;
+      const orderByGroup = new Map();
+      const exercisesToInsert = exercises.map((exo, index) => {
+        let order_index;
+        if (exo.superset_group) {
+          if (!orderByGroup.has(exo.superset_group)) orderByGroup.set(exo.superset_group, nextOrderIndex++);
+          order_index = orderByGroup.get(exo.superset_group);
+        } else order_index = nextOrderIndex++;
+        const isWod = exo.name.toLowerCase().includes("wod");
+        return {
+          program_id: program.id,
+          name: exo.name.trim() || `Exercice #${index + 1}`,
+          sets: isWod ? "1" : exo.sets ? String(exo.sets) : "3",
+          reps: exo.reps ? String(exo.reps) : "10",
+          target_weight: isWod ? null : exo.target_weight ? String(exo.target_weight) : null,
+          coach_comment: exo.coach_comment ? exo.coach_comment.trim() : null,
+          order_index
+        };
+      });
 
       // 3. Insertion des exercices dans 'exercises'
       const { error: exoErr } = await supabase
@@ -274,17 +298,19 @@ function NewProgramForm() {
             </button>
           </div>
 
+          <div className="flex flex-wrap gap-3">
           {exercises.map((exo, index) => {
             const personalRecord = findPersonalRecord(exo.name, selectedStudentRecords);
+            const isWod = exo.name.toLowerCase().includes("wod");
             return (
             <div
               key={index}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 relative"
+              className={`bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 relative ${exo.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
             >
               <div className="flex justify-between items-center pb-2 border-b border-slate-800/80">
-                <span className="text-xs font-bold text-amber-400">
-                  Exercice #{index + 1}
-                </span>
+                <span className="text-xs font-bold text-amber-400">{exo.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => handleAddSupersetExercise(index)} title="Ajouter un exercice à côté dans un superset" aria-label="Ajouter un exercice au superset" className="rounded-full border border-amber-400/30 p-1.5 text-amber-300 hover:bg-amber-400/10"><Plus className="h-3.5 w-3.5" /></button>
                 {exercises.length > 1 && (
                   <button
                     type="button"
@@ -295,6 +321,7 @@ function NewProgramForm() {
                     <Trash2 className="w-4 h-4" />
                   </button>
                 )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -312,7 +339,7 @@ function NewProgramForm() {
                   />
                 </div>
 
-                <div>
+                {!isWod && <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                     Séries
                   </label>
@@ -323,22 +350,16 @@ function NewProgramForm() {
                     onChange={(e) => handleExerciseChange(index, "sets", e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                   />
-                </div>
+                </div>}
 
-                <div>
+                <div className={isWod ? "sm:col-span-2" : ""}>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                    Répétitions / Durée
+                    {isWod ? "Contenu du WOD" : "Répétitions / Durée"}
                   </label>
-                  <input
-                    type="text"
-                    placeholder="Ex: 10-12 ou 45s"
-                    value={exo.reps}
-                    onChange={(e) => handleExerciseChange(index, "reps", e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                  />
+                  {isWod ? <textarea rows={3} placeholder="Décrivez le format et le contenu du WOD" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" /> : <input type="text" placeholder="Ex: 10-12 ou 45s" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />}
                 </div>
 
-                <div className="sm:col-span-2">
+                {!isWod && <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                     Poids cible (kg) - Optionnel
                   </label>
@@ -355,7 +376,7 @@ function NewProgramForm() {
                       {personalRecord.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(personalRecord.weight))} className="font-bold text-amber-300 hover:text-amber-200">Utiliser ce poids</button>}
                     </div>
                   )}
-                </div>
+                </div>}
 
                 <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1 flex items-center gap-1">
@@ -374,6 +395,7 @@ function NewProgramForm() {
             </div>
           );
           })}
+          </div>
           <button
             type="button"
             onClick={handleAddExercise}

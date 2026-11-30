@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Dumbbell } from "lucide-react";
 import { getMonthGrid, localDateKey } from "../lib/sessionCalendar";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -93,12 +93,13 @@ function ResultSummary({ log, exercises, reviewColor }) {
   );
 }
 
-function SessionCard({ event, isCoach }) {
+function SessionCard({ event, isCoach, onDuplicate }) {
   const completed = event.kind === "completed";
   const reviewStatus = eventReviewStatus(event);
   const exercises = event.exercises || [];
   return (
-    <Link href={event.href} className={`block min-w-0 rounded-xl border p-3 transition-colors ${reviewStatus.color === "rose" ? "border-rose-400/25 bg-slate-900 hover:border-rose-300/60" : reviewStatus.color === "emerald" ? "border-emerald-400/20 bg-slate-900 hover:border-emerald-300/60" : "border-amber-400/20 bg-slate-900 hover:border-amber-400/50"}`}>
+    <div className={`min-w-0 rounded-xl border p-3 transition-colors ${reviewStatus.color === "rose" ? "border-rose-400/25 bg-slate-900 hover:border-rose-300/60" : reviewStatus.color === "emerald" ? "border-emerald-400/20 bg-slate-900 hover:border-emerald-300/60" : "border-amber-400/20 bg-slate-900 hover:border-amber-400/50"}`}>
+      <Link href={event.href} className="block">
       <div className="flex min-w-0 items-start gap-2">
         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${reviewStatus.color === "rose" ? "bg-rose-400" : reviewStatus.color === "emerald" ? "bg-emerald-400" : "bg-amber-400"}`} />
         <div className="min-w-0 flex-1">
@@ -115,11 +116,13 @@ function SessionCard({ event, isCoach }) {
       )}
 
       {isCoach && completed && event.log && <ResultSummary log={event.log} exercises={exercises} reviewColor={reviewStatus.color} />}
-    </Link>
+      </Link>
+      {isCoach && event.programId && onDuplicate && <button type="button" onClick={() => onDuplicate(event)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Copy className="h-3 w-3" />Dupliquer</button>}
+    </div>
   );
 }
 
-export default function SessionCalendar({ events, isCoach = false, onSelectedDateChange }) {
+export default function SessionCalendar({ events, isCoach = false, onSelectedDateChange, onDuplicate }) {
   const today = new Date();
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(today));
   const [mode, setMode] = useState("month");
@@ -206,7 +209,7 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
             {dateTitle(day, { weekday: "long", day: "numeric", month: "long" })}
           </button>
         </h4>
-        {dayEvents.length ? <div className={`grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>{dayEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} />)}</div> : <p className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-500">Aucune séance prévue ou réalisée.</p>}
+        {dayEvents.length ? <div className={`grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>{dayEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} onDuplicate={onDuplicate} />)}</div> : <p className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-500">Aucune séance prévue ou réalisée.</p>}
       </section>
     );
   };
@@ -252,7 +255,7 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
       {mode === "month" && (
         <div className="space-y-2" aria-live="polite">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-400"><CalendarDays className="h-4 w-4 text-amber-400" />{dateTitle(selected, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3>
-          {selectedEvents.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-500">Aucun événement enregistré ce jour-là.</p> : selectedEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} />)}
+          {selectedEvents.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-500">Aucun événement enregistré ce jour-là.</p> : selectedEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} onDuplicate={onDuplicate} />)}
         </div>
       )}
     </section>

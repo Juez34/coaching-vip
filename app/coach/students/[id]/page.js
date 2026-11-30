@@ -6,12 +6,14 @@ import {
   CheckCircle2, Clock, AlertCircle, ChevronRight 
 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import SessionCalendar, { SessionViewToggle } from "../../../../components/SessionCalendar";
 import { getPersonalRecord, PERSONAL_RECORD_EXERCISES, hasPersonalRecord } from "../../../../lib/personalRecords";
+import { localDateKey } from "../../../../lib/sessionCalendar";
 
 export default function CoachStudentDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const studentId = params?.id ? (Array.isArray(params.id) ? params.id[0] : params.id) : null;
 
   const [loading, setLoading] = useState(true);
@@ -72,6 +74,8 @@ export default function CoachStudentDetailPage() {
       title: program.title,
       date: program.scheduled_at,
       kind: "assigned",
+      programId: program.id,
+      studentId,
       exercises: program.exercises || [],
       label: "Séance prévue le",
       href: logs.some((log) => log.program_id === program.id)
@@ -85,6 +89,8 @@ export default function CoachStudentDetailPage() {
         title: program?.title || "Séance libre",
         date: log.completed_at || log.created_at,
         kind: "completed",
+        programId: log.program_id,
+        studentId,
         exercises: program?.exercises || [],
         coachReviewed: log.coach_reviewed,
         log,
@@ -117,6 +123,13 @@ export default function CoachStudentDetailPage() {
       console.error("Erreur suppression séance :", err);
       alert("Impossible de supprimer cette séance.");
     }
+  };
+
+  const handleDuplicateSession = (event) => {
+    const date = localDateKey(event.date);
+    const query = new URLSearchParams({ source: String(event.programId), student: studentId });
+    if (date) query.set("date", date);
+    router.push(`/coach/new-program?${query.toString()}`);
   };
 
   if (loading) {
@@ -192,7 +205,7 @@ export default function CoachStudentDetailPage() {
           sessionView === "calendar" ? (
             <>
               {programs.length === 0 && logs.length === 0 && <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-400">Aucune séance attribuée à cet élève pour le moment.</div>}
-              <SessionCalendar events={calendarEvents} isCoach onSelectedDateChange={setSelectedCalendarDate} />
+              <SessionCalendar events={calendarEvents} isCoach onSelectedDateChange={setSelectedCalendarDate} onDuplicate={handleDuplicateSession} />
             </>
           ) : <div className="space-y-4">
             {orderedPrograms.map((prog) => {
