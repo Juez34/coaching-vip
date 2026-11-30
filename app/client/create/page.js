@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { Plus, ArrowLeft, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
+import { Plus, ArrowLeft, ArrowUp, ArrowDown, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import DatePickerField from "../../../components/DatePickerField";
 import { localDateKey } from "../../../lib/sessionCalendar";
@@ -66,6 +66,14 @@ export default function ClientCreateWorkoutPage() {
     if (group && updated.filter((exercise) => exercise.superset_group === group).length === 1) {
       updated.forEach((exercise) => { if (exercise.superset_group === group) exercise.superset_group = null; });
     }
+    setExercises(updated);
+  };
+
+  const moveExerciseField = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= exercises.length) return;
+    const updated = [...exercises];
+    [updated[index], updated[target]] = [updated[target], updated[index]];
     setExercises(updated);
   };
 
@@ -195,6 +203,8 @@ export default function ClientCreateWorkoutPage() {
               <div className="flex justify-between items-center">
                 <span className="text-xs font-black text-amber-400 uppercase">{ex.superset_group ? "Superset · " : "Exercice · "}{idx + 1}</span>
                 <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => moveExerciseField(idx, -1)} disabled={idx === 0} aria-label="Monter ce bloc" title="Monter ce bloc" className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => moveExerciseField(idx, 1)} disabled={idx === exercises.length - 1} aria-label="Descendre ce bloc" title="Descendre ce bloc" className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => addSupersetExercise(idx)} aria-label="Ajouter un exercice au superset" title="Ajouter un exercice au superset" className="rounded-full border border-amber-400/30 p-1.5 text-amber-300 hover:bg-amber-400/10"><Plus className="h-3.5 w-3.5" /></button>
                 {exercises.length > 1 && (
                   <button

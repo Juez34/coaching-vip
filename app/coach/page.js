@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Loader2, User, Users, ChevronRight, ShieldCheck 
+  Loader2, User, Users, ChevronRight, ShieldCheck, UserPlus 
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,12 +37,13 @@ export default function CoachDashboardPage() {
       setCoachProfile(profile);
 
       // 3. Récupération des élèves assignés au coach via la table student_coaches
-      const { data: assignments, error: assignErr } = await supabase
-        .from("student_coaches")
-        .select("student_id")
-        .eq("coach_id", user.id);
+      const [{ data: assignments, error: assignErr }, { data: offlineStudents, error: offlineErr }] = await Promise.all([
+        supabase.from("student_coaches").select("student_id").eq("coach_id", user.id),
+        supabase.from("coach_clients").select("id, full_name, email, created_at").eq("coach_id", user.id).order("full_name", { ascending: true }),
+      ]);
 
       if (assignErr) throw assignErr;
+      if (offlineErr) throw offlineErr;
 
       const studentIds = (assignments || []).map((a) => a.student_id);
 
@@ -55,9 +56,9 @@ export default function CoachDashboardPage() {
           .order("full_name", { ascending: true });
 
         if (studErr) throw studErr;
-        setStudents(studentProfiles || []);
+        setStudents([...(studentProfiles || []), ...(offlineStudents || []).map((student) => ({ ...student, is_offline: true }))]);
       } else {
-        setStudents([]);
+        setStudents((offlineStudents || []).map((student) => ({ ...student, is_offline: true })));
       }
     } catch (err) {
       console.error("Erreur de chargement du dashboard coach :", err);
@@ -94,10 +95,13 @@ export default function CoachDashboardPage() {
 
       {/* Liste des Élèves */}
       <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
           <Users className="w-4 h-4 text-amber-400" />
           <span>Mes Élèves ({students.length})</span>
         </h2>
+        <Link href="/coach/students/new" className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"><UserPlus className="h-4 w-4" />Ajouter un élève sans compte</Link>
+        </div>
 
         {students.length === 0 ? (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">
@@ -123,6 +127,7 @@ export default function CoachDashboardPage() {
                       <p className="text-[11px] text-slate-500">
                         {student.email || "Pas d'email"}
                       </p>
+                      {student.is_offline && <span className="mt-1 inline-block rounded-full border border-sky-400/20 bg-sky-400/5 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-300">Suivi coach · sans compte</span>}
                     </div>
                   </div>
 

@@ -30,8 +30,17 @@ export default function ExportWorkoutPage() {
         const { data, error: programError } = await supabase.from("programs").select("*, exercises(*)").eq("id", programId).single();
         if (programError) throw programError;
         const profileId = data.student_id || data.user_id;
-        const { data: profile, error: profileError } = await supabase.from("profiles").select("full_name, first_name, last_name").eq("id", profileId).maybeSingle();
-        if (profileError) throw profileError;
+        let profile = null;
+        if (profileId) {
+          const { data: accountProfile, error: profileError } = await supabase.from("profiles").select("full_name, first_name, last_name").eq("id", profileId).maybeSingle();
+          if (profileError) throw profileError;
+          profile = accountProfile;
+        }
+        if (!profile && data.coach_client_id) {
+          const { data: offlineProfile, error: offlineError } = await supabase.from("coach_clients").select("full_name").eq("id", data.coach_client_id).maybeSingle();
+          if (offlineError) throw offlineError;
+          profile = offlineProfile;
+        }
         let logQuery = supabase.from("workout_logs").select("id, completed_at, created_at, duration_seconds, actual_performances, exercise_comments, student_comment");
         logQuery = logId ? logQuery.eq("id", logId) : logQuery.eq("program_id", programId).order("completed_at", { ascending: false }).limit(1);
         const { data: logs, error: logError } = await logQuery;
@@ -97,7 +106,7 @@ export default function ExportWorkoutPage() {
     <main className="min-h-screen bg-slate-100 px-4 py-6 text-slate-900 sm:px-6 print:bg-white print:p-0">
       <style>{`@page{size:A4;margin:14mm}@media print{.no-print{display:none!important}.pdf-sheet{max-width:none!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important}.pdf-exercise{break-inside:avoid;page-break-inside:avoid}.pdf-header,.pdf-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-4xl items-center justify-between gap-3">
-        <Link href={`/coach/students/${program.student_id || program.user_id}`} className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-amber-700"><ArrowLeft className="h-4 w-4" />Retour au dossier</Link>
+        <Link href={`/coach/students/${program.coach_client_id || program.student_id || program.user_id}`} className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-amber-700"><ArrowLeft className="h-4 w-4" />Retour au dossier</Link>
         <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"><Download className="h-4 w-4" />Exporter en PDF</button>
       </div>
       <article className="pdf-sheet mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
