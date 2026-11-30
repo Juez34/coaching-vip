@@ -30,6 +30,7 @@ function NewProgramForm() {
   const [selectedClientId, setSelectedClientId] = useState(initialClientId || "");
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [movementHistory, setMovementHistory] = useState({});
+  const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
@@ -59,6 +60,9 @@ function NewProgramForm() {
         router.replace("/login");
         return;
       }
+
+      const { data: coachSettings } = await supabase.from("profiles").select("tracked_movements").eq("id", user.id).maybeSingle();
+      setTrackedMovements(coachSettings?.tracked_movements || []);
 
       const { data: assignments, error: assignErr } = await supabase
         .from("student_coaches")
@@ -113,7 +117,7 @@ function NewProgramForm() {
         .limit(100);
       if (error) throw error;
       if (!active) return;
-      const grouped = groupProgressByMovement(collectSessionProgressRows(data || []));
+      const grouped = groupProgressByMovement(collectSessionProgressRows(data || [], trackedMovements));
       setMovementHistory(Object.fromEntries(grouped.map((movement) => [normalizeMovementName(movement.name), movement])));
     }
     loadMovementHistory().catch((error) => {
@@ -121,7 +125,7 @@ function NewProgramForm() {
       if (active) setMovementHistory({});
     });
     return () => { active = false; };
-  }, [selectedStudentId, selectedClientId]);
+  }, [selectedStudentId, selectedClientId, trackedMovements]);
 
   const handleStudentChange = (studentId) => {
     const isOffline = studentId.startsWith("offline:");
@@ -388,7 +392,10 @@ function NewProgramForm() {
                     onChange={(e) => handleExerciseChange(index, "name", e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                     required
+                    list="coach-tracked-movements"
                   />
+                  <datalist id="coach-tracked-movements">{trackedMovements.map((movement) => <option key={movement} value={movement} />)}</datalist>
+                  <p className="mt-1 text-[10px] text-slate-500">Le suivi reprend uniquement les mouvements du catalogue coach.</p>
                   {previousMovement && <div className="mt-2 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3 text-[10px] text-slate-300">
                     <p className="font-bold uppercase tracking-wide text-sky-300">Historique · {previousMovement.name}</p>
                     {previousMovement.maxWeight !== null && <p className="mt-1">Charge max saisie : <strong className="text-white">{previousMovement.maxWeight} kg</strong></p>}
