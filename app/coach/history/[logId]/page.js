@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
-import { ArrowLeft, Loader2, Dumbbell, MessageSquare, Calendar, Clock, Check, X, CheckCircle2, Home } from "lucide-react";
+import { ArrowLeft, Loader2, Dumbbell, MessageSquare, Calendar, Clock, Check, X, CheckCircle2, Home, Download } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
@@ -149,6 +149,7 @@ export default function CoachWorkoutDetailView() {
             <Clock className="w-3.5 h-3.5 text-amber-400" />
             {Math.floor((log?.duration_seconds || 0) / 60)} min
           </span>
+          {program?.id && <Link href={`/coach/programs/${program.id}/export?log=${logId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 font-bold text-amber-300 hover:bg-amber-400/20"><Download className="h-3.5 w-3.5" />Exporter cette séance en PDF</Link>}
         </div>
       </div>
 

@@ -298,8 +298,8 @@ export default function CoachStudentDetailPage() {
                 <Link href={`/coach/new-program?source=${prog.id}&student=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
                   <Copy className="w-3.5 h-3.5" /> Dupliquer la séance
                 </Link>
-                <Link href={`/coach/programs/${prog.id}/export`} className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Exporter cette séance en PDF">
-                  <Download className="w-3.5 h-3.5" /> PDF
+                <Link href={`/coach/programs/${prog.id}/export${programLogs[0]?.id ? `?log=${programLogs[0].id}` : ""}`} className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Exporter cette séance en PDF">
+                  <Download className="w-3.5 h-3.5" /> Exporter en PDF
                 </Link>
                 </div>
               );
