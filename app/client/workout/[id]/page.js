@@ -299,15 +299,17 @@ export default function WorkoutSessionPage() {
           <span>Aperçu des exercices ({exercises.length})</span>
         </h2>
 
-        {exercises.map((ex, idx) => (
+        {exercises.map((ex, idx) => {
+          const isWod = ex.name.toLowerCase().includes("wod");
+          return (
           <div key={ex.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2 shadow-sm">
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black text-amber-400">{idx + 1}.</span>
                 <h3 className="font-bold text-sm text-white">{ex.name}</h3>
               </div>
-              <span className="text-[11px] font-medium text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
-                {ex.sets} séries • {ex.reps} reps {ex.target_weight ? `• ${ex.target_weight} kg` : ""}
+              <span className="text-[11px] font-medium text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 whitespace-pre-wrap">
+                {isWod ? ex.reps : `${ex.sets} séries • ${ex.reps} reps ${ex.target_weight ? `• ${ex.target_weight} kg` : ""}`}
               </span>
             </div>
 
@@ -337,17 +339,18 @@ export default function WorkoutSessionPage() {
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className={`grid ${isWod ? "grid-cols-1" : "grid-cols-2"} gap-2`}>
                         <div>
+                          {isWod ? <textarea rows={2} value={perf.reps || ""} onChange={(e) => handlePerfChange(ex.id, setIdx, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-md py-1 px-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" placeholder="Résultat / temps / score du WOD" /> :
                           <input
                             type="text"
                             value={perf.reps}
                             onChange={(e) => handlePerfChange(ex.id, setIdx, "reps", e.target.value)}
                             className="w-full bg-slate-900 border border-slate-800 rounded-md py-1 px-2 text-xs text-white focus:outline-none focus:border-amber-400"
                             placeholder={`Reps (${ex.reps})`}
-                          />
+                          />}
                         </div>
-                        <div>
+                        {!isWod && <div>
                           <input
                             type="text"
                             value={perf.weight}
@@ -355,7 +358,7 @@ export default function WorkoutSessionPage() {
                             className="w-full bg-slate-900 border border-slate-800 rounded-lg py-1 px-2 text-xs text-white focus:outline-none focus:border-amber-400"
                             placeholder={`Poids (${ex.target_weight || "0"})`}
                           />
-                        </div>
+                        </div>}
                       </div>
                     </div>
                   );
@@ -372,7 +375,7 @@ export default function WorkoutSessionPage() {
               </div>
             )}
           </div>
-        ))}
+        ); })}
 
         {isStarted && (
           <div className="space-y-4 pt-4">
