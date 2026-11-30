@@ -3,10 +3,14 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { Plus, ArrowLeft, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
+import DatePickerField from "../../../components/DatePickerField";
+import { localDateKey } from "../../../lib/sessionCalendar";
+import { getExerciseFormat, isOpenFormatExercise } from "../../../lib/exerciseFormat";
 
 export default function ClientCreateWorkoutPage() {
   const [title, setTitle] = useState("");
   const [coachNote, setCoachNote] = useState("");
+  const [sessionDate, setSessionDate] = useState("");
   const [availableCoaches, setAvailableCoaches] = useState([]);
   const [selectedCoachIds, setSelectedCoachIds] = useState([]);
   const [primaryCoachId, setPrimaryCoachId] = useState(null);
@@ -14,6 +18,10 @@ export default function ClientCreateWorkoutPage() {
     { name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }
   ]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setSessionDate(localDateKey(new Date()) || "");
+  }, []);
 
   useEffect(() => {
     async function loadCoaches() {
@@ -77,6 +85,7 @@ export default function ClientCreateWorkoutPage() {
         .insert([{
           title,
           coach_note: coachNote,
+          scheduled_at: sessionDate ? new Date(`${sessionDate}T12:00:00`).toISOString() : null,
           user_id: user.id, // Marque la séance comme appartenant à l'élève
           visible_coach_ids: selectedCoachIds,
         }])
@@ -96,13 +105,13 @@ export default function ClientCreateWorkoutPage() {
             if (!orderByGroup.has(ex.superset_group)) orderByGroup.set(ex.superset_group, nextOrderIndex++);
             order_index = orderByGroup.get(ex.superset_group);
           } else order_index = nextOrderIndex++;
-          const isWod = ex.name.toLowerCase().includes("wod");
+          const isSpecial = isOpenFormatExercise(ex.name);
           return {
           program_id: progData.id,
           name: ex.name,
-          sets: isWod ? 1 : parseInt(ex.sets) || 3,
+          sets: isSpecial ? 1 : parseInt(ex.sets) || 3,
           reps: ex.reps,
-          target_weight: isWod ? null : ex.target_weight,
+          target_weight: isSpecial ? null : ex.target_weight,
           coach_comment: ex.coach_comment?.trim() || null,
           order_index
         }; });
@@ -161,6 +170,11 @@ export default function ClientCreateWorkoutPage() {
               className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white resize-none focus:outline-none focus:border-amber-400"
             />
           </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-bold uppercase text-slate-400">Date de la séance</label>
+            <DatePickerField id="free-session-date" label="Date de la séance" value={sessionDate} onChange={setSessionDate} placeholder="Choisir une date" />
+            <p className="mt-1.5 text-[11px] text-slate-500">La date du jour est proposée par défaut. Modifie-la si tu saisis une séance après l’avoir réalisée.</p>
+          </div>
         </div>
 
         {/* Liste des exercices */}
@@ -174,7 +188,8 @@ export default function ClientCreateWorkoutPage() {
 
           <div className="flex flex-wrap gap-3">
           {exercises.map((ex, idx) => {
-            const isWod = ex.name.toLowerCase().includes("wod");
+            const exerciseFormat = getExerciseFormat(ex.name);
+            const isSpecial = exerciseFormat !== "standard";
             return (
             <div key={idx} className={`bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg relative ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}>
               <div className="flex justify-between items-center">
@@ -207,7 +222,7 @@ export default function ClientCreateWorkoutPage() {
               />
 
               <div className="grid grid-cols-2 gap-2">
-                {!isWod && <div>
+                {!isSpecial && <div>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">Séries</label>
                   <input
                     type="number"
@@ -220,9 +235,9 @@ export default function ClientCreateWorkoutPage() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />
                 </div>}
-                <div className={isWod ? "col-span-2" : ""}>
-                  <label className="block text-[9px] uppercase text-slate-400 mb-1">{isWod ? "Contenu du WOD" : "Répétitions"}</label>
-                  {isWod ? <textarea rows={3} placeholder="Décrivez le format et le contenu du WOD" value={ex.reps} onChange={(e) => { const updated = [...exercises]; updated[idx].reps = e.target.value; setExercises(updated); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white resize-y" /> : <input
+                <div className={isSpecial ? "col-span-2" : ""}>
+                  <label className="block text-[9px] uppercase text-slate-400 mb-1">{exerciseFormat === "wod" ? "Contenu du WOD" : exerciseFormat === "warmup" ? "Détails de l’échauffement" : "Répétitions"}</label>
+                  {isSpecial ? <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Décrivez le format et le contenu du WOD" : "Décrivez l’échauffement"} value={ex.reps} onChange={(e) => { const updated = [...exercises]; updated[idx].reps = e.target.value; setExercises(updated); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white resize-y" /> : <input
                     type="text" value={ex.reps}
                     onChange={(e) => {
                       const updated = [...exercises];
@@ -232,7 +247,7 @@ export default function ClientCreateWorkoutPage() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />}
                 </div>
-                {!isWod && <div>
+                {!isSpecial && <div>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">Charge cible</label>
                   <input
                     type="text"

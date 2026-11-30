@@ -9,6 +9,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { localDateInputValue } from "../../../lib/sessionCalendar";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../lib/personalRecords";
 import DatePickerField from "../../../components/DatePickerField";
+import { getExerciseFormat, isOpenFormatExercise } from "../../../lib/exerciseFormat";
+import { collectSessionProgressRows, groupProgressByMovement, normalizeMovementName } from "../../../lib/sessionProgress";
 
 function NewProgramForm() {
   const router = useRouter();
@@ -25,6 +27,7 @@ function NewProgramForm() {
   const [scheduledDate, setScheduledDate] = useState(initialScheduledDate);
   const [selectedStudentId, setSelectedStudentId] = useState(initialStudentId || "");
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
+  const [movementHistory, setMovementHistory] = useState({});
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
@@ -87,6 +90,31 @@ function NewProgramForm() {
   useEffect(() => {
     queueMicrotask(fetchCoachStudents);
   }, []);
+
+  useEffect(() => {
+    if (!selectedStudentId) {
+      setMovementHistory({});
+      return undefined;
+    }
+    let active = true;
+    async function loadMovementHistory() {
+      const { data, error } = await supabase
+        .from("workout_logs")
+        .select("completed_at, created_at, actual_performances, exercise_comments, programs(title, exercises(id, name, coach_comment))")
+        .eq("user_id", selectedStudentId)
+        .order("completed_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      if (!active) return;
+      const grouped = groupProgressByMovement(collectSessionProgressRows(data || []));
+      setMovementHistory(Object.fromEntries(grouped.map((movement) => [normalizeMovementName(movement.name), movement])));
+    }
+    loadMovementHistory().catch((error) => {
+      console.error("Erreur lors du chargement des dernières performances :", error);
+      if (active) setMovementHistory({});
+    });
+    return () => { active = false; };
+  }, [selectedStudentId]);
 
   const handleStudentChange = (studentId) => {
     setSelectedStudentId(studentId);
@@ -166,13 +194,13 @@ function NewProgramForm() {
           if (!orderByGroup.has(exo.superset_group)) orderByGroup.set(exo.superset_group, nextOrderIndex++);
           order_index = orderByGroup.get(exo.superset_group);
         } else order_index = nextOrderIndex++;
-        const isWod = exo.name.toLowerCase().includes("wod");
+        const isSpecial = isOpenFormatExercise(exo.name);
         return {
           program_id: program.id,
           name: exo.name.trim() || `Exercice #${index + 1}`,
-          sets: isWod ? "1" : exo.sets ? String(exo.sets) : "3",
+          sets: isSpecial ? "1" : exo.sets ? String(exo.sets) : "3",
           reps: exo.reps ? String(exo.reps) : "10",
-          target_weight: isWod ? null : exo.target_weight ? String(exo.target_weight) : null,
+          target_weight: isSpecial ? null : exo.target_weight ? String(exo.target_weight) : null,
           coach_comment: exo.coach_comment ? exo.coach_comment.trim() : null,
           order_index
         };
@@ -301,7 +329,9 @@ function NewProgramForm() {
           <div className="flex flex-wrap gap-3">
           {exercises.map((exo, index) => {
             const personalRecord = findPersonalRecord(exo.name, selectedStudentRecords);
-            const isWod = exo.name.toLowerCase().includes("wod");
+            const exerciseFormat = getExerciseFormat(exo.name);
+            const isSpecial = exerciseFormat !== "standard";
+            const previousMovement = movementHistory[normalizeMovementName(exo.name)];
             return (
             <div
               key={index}
@@ -337,9 +367,14 @@ function NewProgramForm() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                     required
                   />
+                  {previousMovement && <div className="mt-2 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3 text-[10px] text-slate-300">
+                    <p className="font-bold uppercase tracking-wide text-sky-300">Historique · {previousMovement.name}</p>
+                    {previousMovement.maxWeight !== null && <p className="mt-1">Charge max saisie : <strong className="text-white">{previousMovement.maxWeight} kg</strong></p>}
+                    <ul className="mt-1.5 space-y-1">{previousMovement.rows.slice(0, 3).map((row, historyIndex) => <li key={`${row.date}-${historyIndex}`}>{row.displayDate} · {row.sets}{row.weights !== "—" ? ` · ${row.weights} kg` : ""}</li>)}</ul>
+                  </div>}
                 </div>
 
-                {!isWod && <div>
+                {!isSpecial && <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                     Séries
                   </label>
@@ -352,14 +387,14 @@ function NewProgramForm() {
                   />
                 </div>}
 
-                <div className={isWod ? "sm:col-span-2" : ""}>
+                <div className={isSpecial ? "sm:col-span-2" : ""}>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                    {isWod ? "Contenu du WOD" : "Répétitions / Durée"}
+                    {exerciseFormat === "wod" ? "Contenu du WOD" : exerciseFormat === "warmup" ? "Détails de l’échauffement" : "Répétitions / Durée"}
                   </label>
-                  {isWod ? <textarea rows={3} placeholder="Décrivez le format et le contenu du WOD" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" /> : <input type="text" placeholder="Ex: 10-12 ou 45s" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />}
+                  {isSpecial ? <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Décrivez le format et le contenu du WOD" : "Décrivez l’échauffement"} value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" /> : <input type="text" placeholder="Ex: 10-12 ou 45s" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />}
                 </div>
 
-                {!isWod && <div className="sm:col-span-2">
+                {!isSpecial && <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                     Poids cible (kg) - Optionnel
                   </label>

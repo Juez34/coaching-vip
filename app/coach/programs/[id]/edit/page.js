@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 import DatePickerField from "../../../../../components/DatePickerField";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
+import { getExerciseFormat, isOpenFormatExercise } from "../../../../../lib/exerciseFormat";
 
 function EditProgramForm() {
   const { id: programId } = useParams();
@@ -169,13 +170,13 @@ function EditProgramForm() {
             if (!orderByGroup.has(ex.superset_group)) orderByGroup.set(ex.superset_group, nextOrderIndex++);
             order_index = orderByGroup.get(ex.superset_group);
           } else order_index = nextOrderIndex++;
-          const isWod = ex.name.toLowerCase().includes("wod");
+          const isSpecial = isOpenFormatExercise(ex.name);
           return {
           program_id: programId,
           name: ex.name.trim(),
-          sets: isWod ? "1" : ex.sets ? String(ex.sets) : "3",
+          sets: isSpecial ? "1" : ex.sets ? String(ex.sets) : "3",
           reps: ex.reps ? String(ex.reps) : "10",
-          target_weight: isWod ? null : ex.target_weight ? String(ex.target_weight) : null,
+          target_weight: isSpecial ? null : ex.target_weight ? String(ex.target_weight) : null,
           coach_comment: ex.coach_comment?.trim() || null,
           order_index,
         }; });
@@ -302,7 +303,10 @@ function EditProgramForm() {
             </div>
 
             <div className="flex flex-wrap gap-3">
-              {exercises.map((ex, index) => (
+              {exercises.map((ex, index) => {
+                const exerciseFormat = getExerciseFormat(ex.name);
+                const isSpecial = exerciseFormat !== "standard";
+                return (
                 <div
                   key={index}
                   className={`bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 relative ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
@@ -334,7 +338,7 @@ function EditProgramForm() {
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
                       />
                     </div>
-                    {!ex.name.toLowerCase().includes("wod") && <div className="sm:col-span-3">
+                    {!isSpecial && <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Poids cible (kg) - Optionnel</label>
                       <input type="text" placeholder="Ex: 60" value={ex.target_weight || ""} onChange={(e) => handleExerciseChange(index, "target_weight", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
                       {findPersonalRecord(ex.name, studentRecords)?.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(findPersonalRecord(ex.name, studentRecords).weight))} className="mt-1.5 text-[10px] font-bold text-amber-300">Utiliser le record ({findPersonalRecord(ex.name, studentRecords).weight} kg)</button>}
@@ -344,7 +348,7 @@ function EditProgramForm() {
                       <textarea rows={3} placeholder="Ex: Tempo 3-0-1, bien contrôler la descente." value={ex.coach_comment || ""} onChange={(e) => handleExerciseChange(index, "coach_comment", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
                     </div>
                     <div>
-                      {!ex.name.toLowerCase().includes("wod") && <input
+                      {!isSpecial && <input
                         type="number"
                         placeholder="Séries"
                         min="1"
@@ -356,8 +360,11 @@ function EditProgramForm() {
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
                       />}
                     </div>
-                    <div className={ex.name.toLowerCase().includes("wod") ? "sm:col-span-3" : ""}>
-                      {ex.name.toLowerCase().includes("wod") ? <textarea rows={3} placeholder="Contenu du WOD" value={ex.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" /> : <input
+                    <div className={isSpecial ? "sm:col-span-3" : ""}>
+                      {isSpecial ? <>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">{exerciseFormat === "wod" ? "Contenu du WOD" : "Détails de l’échauffement"}</label>
+                        <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Contenu du WOD" : "Décrivez l’échauffement"} value={ex.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
+                      </> : <input
                         type="text"
                         placeholder="Répétitions"
                         value={ex.reps}
@@ -369,7 +376,8 @@ function EditProgramForm() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
               <button type="button" onClick={handleAddExercise} className="w-full text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-400/10 px-3 py-2.5 rounded-xl border border-amber-400/20 flex items-center justify-center gap-2"><Plus className="w-4 h-4" />Ajouter un nouvel exercice</button>
             </div>
           </div>

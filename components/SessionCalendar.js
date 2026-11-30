@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, Dumbbell } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download, Dumbbell } from "lucide-react";
 import { getMonthGrid, localDateKey } from "../lib/sessionCalendar";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -117,6 +117,7 @@ function SessionCard({ event, isCoach, onDuplicate }) {
 
       {isCoach && completed && event.log && <ResultSummary log={event.log} exercises={exercises} reviewColor={reviewStatus.color} />}
       </Link>
+      {isCoach && event.programId && <Link href={`/coach/programs/${event.programId}/export`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />PDF</Link>}
       {isCoach && event.programId && onDuplicate && <button type="button" onClick={() => onDuplicate(event)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Copy className="h-3 w-3" />Dupliquer</button>}
     </div>
   );
