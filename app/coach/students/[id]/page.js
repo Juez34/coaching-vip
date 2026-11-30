@@ -41,7 +41,7 @@ export default function CoachStudentDetailPage() {
       const { data: progData, error: progErr } = await supabase
         .from("programs")
         .select("*, exercises(id, name, sets, reps)")
-        .eq("student_id", studentId)
+        .or(`student_id.eq.${studentId},user_id.eq.${studentId}`)
         .order("created_at", { ascending: false });
 
       if (progErr) throw progErr;
@@ -217,7 +217,7 @@ export default function CoachStudentDetailPage() {
               const hasUnreviewedLog = programLogs.some((l) => !l.coach_reviewed);
 
               const exercisesList = prog.exercises || [];
-              const targetUrl = isDone 
+              const targetUrl = isDone || prog.user_id === studentId
                 ? `/coach/history/program/${prog.id}` 
                 : `/coach/programs/${prog.id}/edit`;
 
@@ -242,6 +242,8 @@ export default function CoachStudentDetailPage() {
                               <CheckCircle2 className="w-3 h-3" /> Réalisée & revue
                             </span>
                           )
+                        ) : prog.user_id === studentId ? (
+                          <span className="text-[10px] font-bold uppercase tracking-wider bg-violet-500/10 text-violet-300 px-2.5 py-0.5 rounded-full border border-violet-500/30">Ajoutée par l&apos;élève</span>
                         ) : (
                           <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-400 px-2.5 py-0.5 rounded-full border border-slate-700 flex items-center gap-1">
                             <Clock className="w-3 h-3" /> Non réalisée
@@ -290,7 +292,7 @@ export default function CoachStudentDetailPage() {
                     </div>
                   )}
                 </Link>
-                <Link href={`/coach/new-program?source=${prog.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
+                <Link href={`/coach/new-program?source=${prog.id}&student=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
                   <Copy className="w-3.5 h-3.5" /> Dupliquer la séance
                 </Link>
                 </div>

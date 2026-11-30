@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { Plus, ArrowLeft, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
@@ -7,10 +7,32 @@ import Link from "next/link";
 export default function ClientCreateWorkoutPage() {
   const [title, setTitle] = useState("");
   const [coachNote, setCoachNote] = useState("");
+  const [availableCoaches, setAvailableCoaches] = useState([]);
+  const [selectedCoachIds, setSelectedCoachIds] = useState([]);
+  const [primaryCoachId, setPrimaryCoachId] = useState(null);
   const [exercises, setExercises] = useState([
     { name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }
   ]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    async function loadCoaches() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const [{ data: profile }, { data: assignments }] = await Promise.all([
+        supabase.from("profiles").select("coach_id").eq("id", user.id).maybeSingle(),
+        supabase.from("student_coaches").select("coach_id").eq("student_id", user.id),
+      ]);
+      setPrimaryCoachId(profile?.coach_id || null);
+      const ids = [...new Set([profile?.coach_id, ...(assignments || []).map((item) => item.coach_id)].filter(Boolean))];
+      if (!ids.length) return;
+      const { data: coaches } = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
+      const ordered = (coaches || []).sort((a, b) => a.id === profile?.coach_id ? -1 : b.id === profile?.coach_id ? 1 : (a.full_name || "").localeCompare(b.full_name || ""));
+      setAvailableCoaches(ordered);
+      if (profile?.coach_id && ids.includes(profile.coach_id)) setSelectedCoachIds([profile.coach_id]);
+    }
+    loadCoaches().catch((error) => console.error("Erreur de chargement des coachs :", error));
+  }, []);
 
   // Ajouter dynamiquement un champ d'exercice
   const addExerciseField = () => {
@@ -55,7 +77,8 @@ export default function ClientCreateWorkoutPage() {
         .insert([{
           title,
           coach_note: coachNote,
-          user_id: user.id // Marque la séance comme appartenant à l'élève
+          user_id: user.id, // Marque la séance comme appartenant à l'élève
+          visible_coach_ids: selectedCoachIds,
         }])
         .select()
         .single();
@@ -240,6 +263,19 @@ export default function ClientCreateWorkoutPage() {
             <Plus className="w-4 h-4 text-amber-400" /> Ajouter un autre exercice
           </button>
         </div>
+
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3" aria-labelledby="free-session-coaches-title">
+          <div>
+            <h2 id="free-session-coaches-title" className="text-xs font-bold uppercase tracking-wide text-slate-300">Qui peut voir cette séance ?</h2>
+            <p className="mt-1 text-[11px] text-slate-500">Le coach principal est sélectionné par défaut. Tu peux choisir plusieurs coachs ou n’en sélectionner aucun.</p>
+          </div>
+          {availableCoaches.length ? availableCoaches.map((coach) => (
+            <label key={coach.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5 text-xs text-slate-200">
+              <input type="checkbox" checked={selectedCoachIds.includes(coach.id)} onChange={() => setSelectedCoachIds((current) => current.includes(coach.id) ? current.filter((id) => id !== coach.id) : [...current, coach.id])} className="h-4 w-4 accent-amber-400" />
+              <span>{coach.full_name || coach.email || "Coach"}{coach.id === primaryCoachId && <span className="ml-1 text-slate-500">(principal)</span>}</span>
+            </label>
+          )) : <p className="text-xs text-slate-500">Aucun coach associé à ton compte pour le moment.</p>}
+        </section>
 
         <button
           type="submit"
