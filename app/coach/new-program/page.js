@@ -2,7 +2,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { supabase } from "../../../lib/supabase";
 import { 
-  ArrowLeft, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare 
+  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare 
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,6 +16,7 @@ function NewProgramForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialStudentId = searchParams.get("student");
+  const initialClientId = searchParams.get("client");
   const sourceProgramId = searchParams.get("source");
   const initialScheduledDate = localDateInputValue(searchParams.get("date"));
 
@@ -26,6 +27,7 @@ function NewProgramForm() {
   const [title, setTitle] = useState("");
   const [scheduledDate, setScheduledDate] = useState(initialScheduledDate);
   const [selectedStudentId, setSelectedStudentId] = useState(initialStudentId || "");
+  const [selectedClientId, setSelectedClientId] = useState(initialClientId || "");
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [movementHistory, setMovementHistory] = useState({});
   const [exercises, setExercises] = useState([
@@ -41,7 +43,8 @@ function NewProgramForm() {
         return;
       }
       setTitle(data.title || "");
-      if (!initialStudentId) setSelectedStudentId(data.student_id || "");
+      if (!initialStudentId && !initialClientId) setSelectedStudentId(data.student_id || "");
+      if (!initialClientId) setSelectedClientId(data.coach_client_id || "");
       const sourceExercises = (data.exercises || []).sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
       const counts = sourceExercises.reduce((acc, exercise) => ({ ...acc, [exercise.order_index]: (acc[exercise.order_index] || 0) + 1 }), {});
       setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment, order_index }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "", superset_group: counts[order_index] > 1 ? `group-${order_index}` : null })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }]);
@@ -66,20 +69,24 @@ function NewProgramForm() {
 
       const studentIds = (assignments || []).map((a) => a.student_id);
 
-      if (studentIds.length > 0) {
-        const { data: studentProfiles } = await supabase
-          .from("profiles")
-          .select("id, full_name, email, personal_records")
-          .in("id", studentIds)
-          .order("full_name", { ascending: true });
-
-        setStudents(studentProfiles || []);
-        const initialStudent = studentProfiles?.find((profile) => profile.id === initialStudentId) || studentProfiles?.[0];
-        if (initialStudent) {
-          setSelectedStudentId(initialStudent.id);
-          setSelectedStudentRecords(initialStudent.personal_records || {});
-        }
+      const [{ data: studentProfiles, error: profilesError }, { data: offlineStudents, error: offlineError }] = await Promise.all([
+        studentIds.length ? supabase.from("profiles").select("id, full_name, email, personal_records").in("id", studentIds).order("full_name", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+        supabase.from("coach_clients").select("id, full_name, email, linked_user_id").eq("coach_id", user.id).order("full_name", { ascending: true }),
+      ]);
+      if (profilesError) throw profilesError;
+      if (offlineError) throw offlineError;
+      const choices = [...(studentProfiles || []).map((item) => ({ ...item, choiceType: "account" })), ...(offlineStudents || []).map((item) => ({ ...item, choiceType: "offline" }))];
+      setStudents(choices);
+      if (initialClientId) setSelectedClientId(initialClientId);
+      else if (initialStudentId) setSelectedStudentId(initialStudentId);
+      else if (choices.length) {
+        const first = choices[0];
+        if (first.choiceType === "offline") { setSelectedClientId(first.id); setSelectedStudentId(first.linked_user_id || ""); }
+        else setSelectedStudentId(first.id);
       }
+      const selected = choices.find((item) => item.id === (initialClientId || initialStudentId)) || choices[0];
+      if (selected?.choiceType === "account") setSelectedStudentRecords(selected.personal_records || {});
+      if (selected?.choiceType === "offline" && selected.linked_user_id) setSelectedStudentId(selected.linked_user_id);
     } catch (err) {
       console.error("Erreur chargement élèves :", err);
     } finally {
@@ -92,7 +99,7 @@ function NewProgramForm() {
   }, []);
 
   useEffect(() => {
-    if (!selectedStudentId) {
+    if (!selectedStudentId || selectedClientId) {
       setMovementHistory({});
       return undefined;
     }
@@ -114,11 +121,15 @@ function NewProgramForm() {
       if (active) setMovementHistory({});
     });
     return () => { active = false; };
-  }, [selectedStudentId]);
+  }, [selectedStudentId, selectedClientId]);
 
   const handleStudentChange = (studentId) => {
-    setSelectedStudentId(studentId);
-    setSelectedStudentRecords(students.find((student) => student.id === studentId)?.personal_records || {});
+    const isOffline = studentId.startsWith("offline:");
+    const id = studentId.replace(/^(offline|account):/, "");
+    const selectedChoice = students.find((student) => student.id === id);
+    setSelectedStudentId(isOffline ? (selectedChoice?.linked_user_id || "") : id);
+    setSelectedClientId(isOffline ? id : "");
+    setSelectedStudentRecords(students.find((student) => student.id === id)?.personal_records || {});
   };
 
   const handleAddExercise = () => {
@@ -147,6 +158,14 @@ function NewProgramForm() {
     setExercises(next);
   };
 
+  const handleMoveExercise = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= exercises.length) return;
+    const updated = [...exercises];
+    [updated[index], updated[target]] = [updated[target], updated[index]];
+    setExercises(updated);
+  };
+
   const handleExerciseChange = (index, field, value) => {
     const updated = [...exercises];
     updated[index][field] = value;
@@ -159,7 +178,7 @@ function NewProgramForm() {
       alert("Veuillez saisir un titre pour la séance.");
       return;
     }
-    if (!selectedStudentId) {
+    if (!selectedStudentId && !selectedClientId) {
       alert("Veuillez sélectionner un élève.");
       return;
     }
@@ -173,7 +192,8 @@ function NewProgramForm() {
         .from("programs")
         .insert({
           title: title.trim(),
-          student_id: selectedStudentId,
+          student_id: selectedStudentId || null,
+          coach_client_id: selectedClientId || null,
           coach_id: user.id,
           scheduled_at: scheduledDate ? new Date(`${scheduledDate}T12:00:00`).toISOString() : null,
         })
@@ -216,7 +236,7 @@ function NewProgramForm() {
         throw new Error(`Erreur exercices: ${exoErr.message}`);
       }
 
-      router.push(`/coach/students/${selectedStudentId}`);
+      router.push(`/coach/students/${selectedStudentId || selectedClientId}`);
     } catch (err) {
       console.error("Erreur soumission :", err);
       alert(err.message || "Erreur lors de la création de la séance.");
@@ -236,7 +256,7 @@ function NewProgramForm() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-3xl mx-auto pb-24">
       <Link
-        href={selectedStudentId ? `/coach/students/${selectedStudentId}` : "/coach"}
+        href={selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach"}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -257,13 +277,13 @@ function NewProgramForm() {
               Attribuer à l&apos;élève
             </label>
             <select
-              value={selectedStudentId}
+              value={selectedClientId ? `offline:${selectedClientId}` : selectedStudentId ? `account:${selectedStudentId}` : ""}
               onChange={(e) => handleStudentChange(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400"
             >
               {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.full_name || s.email}
+                <option key={`${s.choiceType}:${s.id}`} value={`${s.choiceType}:${s.id}`}>
+                  {s.full_name || s.email}{s.choiceType === "offline" ? " · sans compte" : ""}
                 </option>
               ))}
             </select>
@@ -340,6 +360,8 @@ function NewProgramForm() {
               <div className="flex justify-between items-center pb-2 border-b border-slate-800/80">
                 <span className="text-xs font-bold text-amber-400">{exo.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>
                 <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => handleMoveExercise(index, -1)} disabled={index === 0} aria-label="Monter ce bloc" title="Monter ce bloc" className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => handleMoveExercise(index, 1)} disabled={index === exercises.length - 1} aria-label="Descendre ce bloc" title="Descendre ce bloc" className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => handleAddSupersetExercise(index)} title="Ajouter un exercice à côté dans un superset" aria-label="Ajouter un exercice au superset" className="rounded-full border border-amber-400/30 p-1.5 text-amber-300 hover:bg-amber-400/10"><Plus className="h-3.5 w-3.5" /></button>
                 {exercises.length > 1 && (
                   <button

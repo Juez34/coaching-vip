@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
 import { 
   ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, Copy, Download, TrendingUp,
-  CheckCircle2, Clock, AlertCircle, ChevronRight 
+  CheckCircle2, Clock, AlertCircle, ChevronRight, Mail, Send, Save 
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -22,37 +22,47 @@ export default function CoachStudentDetailPage() {
   const [logs, setLogs] = useState([]);
   const [sessionView, setSessionView] = useState("calendar");
   const [selectedCalendarDate, setSelectedCalendarDate] = useState("");
+  const [emailDraft, setEmailDraft] = useState("");
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [contactNotice, setContactNotice] = useState("");
 
   async function fetchStudentDetails() {
     try {
       setLoading(true);
 
       // 1. Profil élève
-      const { data: studentData, error: studentErr } = await supabase
+      const { data: accountStudent, error: studentErr } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", studentId)
-        .single();
+        .maybeSingle();
 
       if (studentErr) throw studentErr;
+      let studentData = accountStudent;
+      if (!studentData) {
+        const { data: offlineStudent, error: offlineErr } = await supabase.from("coach_clients").select("*").eq("id", studentId).single();
+        if (offlineErr) throw offlineErr;
+        studentData = { ...offlineStudent, is_offline: !offlineStudent.linked_user_id, is_offline_client: true, personal_records: {} };
+      }
       setStudent(studentData);
+      setEmailDraft(studentData.email || "");
 
       // 2. Programmes attribués avec aperçu des exercices
       const { data: progData, error: progErr } = await supabase
         .from("programs")
         .select("*, exercises(id, name, sets, reps)")
-        .or(`student_id.eq.${studentId},user_id.eq.${studentId}`)
+        .or(`student_id.eq.${studentData.linked_user_id || studentId},user_id.eq.${studentData.linked_user_id || studentId},coach_client_id.eq.${studentId}`)
         .order("created_at", { ascending: false });
 
       if (progErr) throw progErr;
       setPrograms(progData || []);
 
       // 3. Logs de l'élève pour connaître les réalisations et l'état de révision
-      const { data: logsData, error: logsErr } = await supabase
-        .from("workout_logs")
-        .select("*")
-        .eq("user_id", studentId)
-        .order("created_at", { ascending: false });
+      const logUserId = studentData.is_offline_client ? studentData.linked_user_id : studentId;
+      const { data: logsData, error: logsErr } = logUserId
+        ? await supabase.from("workout_logs").select("*").eq("user_id", logUserId).order("created_at", { ascending: false })
+        : { data: [], error: null };
 
       if (logsErr) throw logsErr;
       setLogs(logsData || []);
@@ -127,9 +137,35 @@ export default function CoachStudentDetailPage() {
 
   const handleDuplicateSession = (event) => {
     const date = localDateKey(event.date);
-    const query = new URLSearchParams({ source: String(event.programId), student: studentId });
+    const query = new URLSearchParams({ source: String(event.programId), [student?.is_offline_client ? "client" : "student"]: studentId });
     if (date) query.set("date", date);
     router.push(`/coach/new-program?${query.toString()}`);
+  };
+
+  const handleSaveContactEmail = async () => {
+    setSavingEmail(true);
+    setContactNotice("");
+    try {
+      const { error } = await supabase.from("coach_clients").update({ email: emailDraft.trim().toLowerCase() || null }).eq("id", studentId);
+      if (error) throw error;
+      setStudent((current) => ({ ...current, email: emailDraft.trim().toLowerCase() || null }));
+      setContactNotice("Adresse e-mail enregistrée.");
+    } catch (error) {
+      setContactNotice(error.message || "Impossible d’enregistrer l’adresse e-mail.");
+    } finally { setSavingEmail(false); }
+  };
+
+  const handleSendActivation = async () => {
+    setSendingInvite(true);
+    setContactNotice("");
+    const { data, error } = await supabase.functions.invoke("invite-offline-student", { body: { client_id: studentId } });
+    if (error || data?.error) {
+      setContactNotice(data?.error || error.message || "L’invitation n’a pas pu être envoyée.");
+    } else {
+      setStudent((current) => ({ ...current, is_offline: false, linked_user_id: data.user_id }));
+      setContactNotice(data.message || "Le lien d’activation a été envoyé.");
+    }
+    setSendingInvite(false);
   };
 
   if (loading) {
@@ -162,6 +198,13 @@ export default function CoachStudentDetailPage() {
               {student?.full_name || "Élève sans nom"}
             </h1>
             <p className="text-xs text-slate-400">{student?.email || "Pas d'email"}</p>
+            {student?.is_offline_client && <span className="mt-1 inline-flex rounded-full border border-sky-400/20 bg-sky-400/5 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-300">{student.is_offline ? "Dossier sans compte" : "Compte activé"}</span>}
+            {student?.is_offline_client && <div className="mt-3 flex max-w-xl flex-wrap items-center gap-2">
+              <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"><Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" /><input type="email" value={emailDraft} onChange={(event) => setEmailDraft(event.target.value)} disabled={!student.is_offline} placeholder="E-mail de l’élève" className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none disabled:text-slate-400" /></label>
+              {student.is_offline && <button type="button" onClick={handleSaveContactEmail} disabled={savingEmail} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 hover:border-amber-400/40 disabled:opacity-50"><Save className="h-3.5 w-3.5" />Enregistrer</button>}
+              {student.is_offline && <button type="button" onClick={handleSendActivation} disabled={sendingInvite || !student.email} title={!student.email ? "Enregistrez d’abord une adresse e-mail" : "Envoyer le lien d’activation"} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-2 text-[10px] font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40">{sendingInvite ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Envoyer le lien d’activation</button>}
+              {contactNotice && <p role="status" className="basis-full text-[10px] text-slate-300">{contactNotice}</p>}
+            </div>}
             <div className="flex gap-3 text-[11px] text-slate-500 mt-1">
               <span>Poids: <strong className="text-slate-300">{student?.weight ? `${student.weight} kg` : "N/C"}</strong></span>
               <span>•</span>
@@ -181,7 +224,7 @@ export default function CoachStudentDetailPage() {
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Link href={`/coach/students/${studentId}/progress`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/40 hover:text-amber-300"><TrendingUp className="h-4 w-4" />Suivi & export Calc</Link>
           <Link
-            href={`/coach/new-program?student=${studentId}${selectedCalendarDate ? `&date=${selectedCalendarDate}` : ""}`}
+            href={`/coach/new-program?${student?.is_offline_client ? "client" : "student"}=${studentId}${selectedCalendarDate ? `&date=${selectedCalendarDate}` : ""}`}
             className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-md"
           >
             <Plus className="w-4 h-4" />
@@ -295,7 +338,7 @@ export default function CoachStudentDetailPage() {
                     </div>
                   )}
                 </Link>
-                <Link href={`/coach/new-program?source=${prog.id}&student=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
+                <Link href={`/coach/new-program?source=${prog.id}&${student?.is_offline_client ? "client" : "student"}=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
                   <Copy className="w-3.5 h-3.5" /> Dupliquer la séance
                 </Link>
                 <Link href={`/coach/programs/${prog.id}/export${programLogs[0]?.id ? `?log=${programLogs[0].id}` : ""}`} className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Exporter cette séance en PDF">

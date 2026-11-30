@@ -27,16 +27,23 @@ export default function StudentProgressPage() {
     async function loadProgress() {
       try {
         setLoading(true);
-        const [{ data: profile, error: profileError }, { data: workouts, error: workoutsError }, { data: plannedPrograms, error: programsError }] = await Promise.all([
-          supabase.from("profiles").select("id, full_name, first_name, last_name").eq("id", studentId).single(),
-          supabase.from("workout_logs").select("id, program_id, user_id, completed_at, created_at, actual_performances, exercise_comments, student_comment, programs(title, exercises(id, name, sets, reps, target_weight, coach_comment))").eq("user_id", studentId).order("completed_at", { ascending: false }),
-          supabase.from("programs").select("id, user_id, student_id, title, scheduled_at, created_at, exercises(id, name, sets, reps, target_weight, coach_comment)").or(`student_id.eq.${studentId},user_id.eq.${studentId}`).order("scheduled_at", { ascending: false }),
+        const [{ data: profile, error: profileError }, { data: plannedPrograms, error: programsError }] = await Promise.all([
+          supabase.from("profiles").select("id, full_name, first_name, last_name").eq("id", studentId).maybeSingle(),
+          supabase.from("programs").select("id, user_id, student_id, coach_client_id, title, scheduled_at, created_at, exercises(id, name, sets, reps, target_weight, coach_comment)").or(`student_id.eq.${studentId},user_id.eq.${studentId},coach_client_id.eq.${studentId}`).order("scheduled_at", { ascending: false }),
         ]);
         if (profileError) throw profileError;
-        if (workoutsError) throw workoutsError;
         if (programsError) throw programsError;
+        let studentRecord = profile;
+        if (!studentRecord) {
+          const { data: offlineStudent, error: offlineError } = await supabase.from("coach_clients").select("id, full_name, email, linked_user_id").eq("id", studentId).single();
+          if (offlineError) throw offlineError;
+          studentRecord = offlineStudent;
+        }
+        const logUserId = studentRecord.linked_user_id || studentId;
+        const { data: workouts, error: workoutsError } = await supabase.from("workout_logs").select("id, program_id, user_id, completed_at, created_at, actual_performances, exercise_comments, student_comment, programs(title, exercises(id, name, sets, reps, target_weight, coach_comment))").eq("user_id", logUserId).order("completed_at", { ascending: false });
+        if (workoutsError) throw workoutsError;
         if (!active) return;
-        setStudent(profile);
+        setStudent(studentRecord);
         setLogs(workouts || []);
         setPrograms(plannedPrograms || []);
       } catch (loadError) {

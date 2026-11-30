@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, Suspense } from "react";
 import { supabase } from "../../../../../lib/supabase";
-import { ArrowLeft, Loader2, Plus, Trash2, Dumbbell, Save, AlertCircle } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
@@ -19,6 +19,7 @@ function EditProgramForm() {
   const [title, setTitle] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
   const [studentId, setStudentId] = useState(null);
+  const [clientId, setClientId] = useState(null);
   const [students, setStudents] = useState([]);
   const [studentRecords, setStudentRecords] = useState({});
   const [exercises, setExercises] = useState([]);
@@ -51,15 +52,19 @@ function EditProgramForm() {
       setTitle(program.title);
       setScheduledDate(localDateInputValue(program.scheduled_at));
       setStudentId(program.student_id);
+      setClientId(program.coach_client_id || null);
 
       const { data: { user } } = await supabase.auth.getUser();
       const { data: assignments } = await supabase.from("student_coaches").select("student_id").eq("coach_id", user.id);
       const studentIds = (assignments || []).map((assignment) => assignment.student_id);
-      if (studentIds.length) {
-        const { data: profiles } = await supabase.from("profiles").select("id, full_name, email, personal_records").in("id", studentIds).order("full_name", { ascending: true });
-        setStudents(profiles || []);
-        setStudentRecords(profiles?.find((profile) => profile.id === program.student_id)?.personal_records || {});
-      }
+      const [{ data: profiles, error: profilesError }, { data: offline, error: offlineError }] = await Promise.all([
+        studentIds.length ? supabase.from("profiles").select("id, full_name, email, personal_records").in("id", studentIds).order("full_name", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+        supabase.from("coach_clients").select("id, full_name, email, linked_user_id").eq("coach_id", user.id).order("full_name", { ascending: true }),
+      ]);
+      if (profilesError) throw profilesError;
+      if (offlineError) throw offlineError;
+      setStudents([...(profiles || []).map((student) => ({ ...student, choiceType: "account" })), ...(offline || []).map((student) => ({ ...student, choiceType: "offline" }))]);
+      setStudentRecords(profiles?.find((profile) => profile.id === program.student_id)?.personal_records || {});
 
       // Tri des exercices par order_index ou id
       const sortedExercises = (program.exercises || []).sort(
@@ -113,9 +118,21 @@ function EditProgramForm() {
     setExercises(next);
   };
 
+  const handleMoveExercise = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= exercises.length) return;
+    const updated = [...exercises];
+    [updated[index], updated[target]] = [updated[target], updated[index]];
+    setExercises(updated);
+  };
+
   const handleStudentChange = (nextStudentId) => {
-    setStudentId(nextStudentId);
-    setStudentRecords(students.find((student) => student.id === nextStudentId)?.personal_records || {});
+    const isOffline = nextStudentId.startsWith("offline:");
+    const id = nextStudentId.replace(/^(offline|account):/, "");
+    const selectedChoice = students.find((student) => student.id === id);
+    setStudentId(isOffline ? (selectedChoice?.linked_user_id || null) : id);
+    setClientId(isOffline ? id : null);
+    setStudentRecords(students.find((student) => student.id === id)?.personal_records || {});
   };
 
   const handleExerciseChange = (index, field, value) => {
@@ -145,7 +162,8 @@ function EditProgramForm() {
         .from("programs")
         .update({
           title: title.trim(),
-          student_id: studentId,
+          student_id: studentId || null,
+          coach_client_id: clientId || null,
           scheduled_at: scheduledDate ? new Date(`${scheduledDate}T12:00:00`).toISOString() : null,
         })
         .eq("id", programId);
@@ -189,7 +207,7 @@ function EditProgramForm() {
       }
 
       router.refresh();
-      router.push(`/coach/students/${studentId}`);
+      router.push(`/coach/students/${studentId || clientId}`);
     } catch (err) {
       console.error("Erreur lors de la modification :", err);
       alert(`Erreur : ${err.message || "Modification impossible"}`);
@@ -231,7 +249,7 @@ function EditProgramForm() {
             L&apos;élève a déjà réalisé cet entraînement et soumis son bilan. La modification est verrouillée.
           </p>
           <Link
-            href={studentId ? `/coach/students/${studentId}` : "/coach"}
+            href={studentId || clientId ? `/coach/students/${studentId || clientId}` : "/coach"}
             className="inline-block bg-slate-900 border border-slate-800 text-xs font-bold px-4 py-2 rounded-xl text-slate-300 hover:text-white"
           >
             Retourner au dossier
@@ -242,8 +260,8 @@ function EditProgramForm() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Attribuer à l&apos;élève</label>
-              <select value={studentId || ""} onChange={(e) => handleStudentChange(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
-                {students.map((student) => <option key={student.id} value={student.id}>{student.full_name || student.email}</option>)}
+              <select value={clientId ? `offline:${clientId}` : studentId ? `account:${studentId}` : ""} onChange={(e) => handleStudentChange(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                {students.map((student) => <option key={`${student.choiceType}:${student.id}`} value={`${student.choiceType}:${student.id}`}>{student.full_name || student.email}{student.choiceType === "offline" ? " · sans compte" : ""}</option>)}
               </select>
             </div>
             {PERSONAL_RECORD_EXERCISES.some(({ key }) => hasPersonalRecord(getPersonalRecord(studentRecords, key))) && (
@@ -313,6 +331,9 @@ function EditProgramForm() {
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-[11px] font-bold uppercase text-slate-500">{ex.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>
+                    <div className="flex items-center gap-1.5">
+                    <button type="button" onClick={() => handleMoveExercise(index, -1)} disabled={index === 0} aria-label="Monter ce bloc" title="Monter ce bloc" className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => handleMoveExercise(index, 1)} disabled={index === exercises.length - 1} aria-label="Descendre ce bloc" title="Descendre ce bloc" className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
                     <button type="button" onClick={() => handleAddSupersetExercise(index)} aria-label="Ajouter un exercice au superset" title="Ajouter un exercice au superset" className="rounded-full border border-amber-400/30 p-1.5 text-amber-300 hover:bg-amber-400/10"><Plus className="h-3.5 w-3.5" /></button>
                     {exercises.length > 1 && (
                       <button
@@ -323,6 +344,7 @@ function EditProgramForm() {
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
