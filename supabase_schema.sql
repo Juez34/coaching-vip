@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   height NUMERIC,
   weight NUMERIC,
   personal_records JSONB NOT NULL DEFAULT '{}'::JSONB,
+  tracked_movements JSONB NOT NULL DEFAULT '["Squat","Back squat","Squat avant","Développé couché","Bench press","Développé incliné","Soulevé de terre","Deadlift","Rowing barre","Tirage horizontal","Tirage vertical","Tractions","Dips","Développé militaire","Overhead press","Hip thrust","Presse à cuisses","Fentes","Leg curl","Leg extension","Clean","Snatch"]'::JSONB,
   coach_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
   specialties TEXT,
   certifications TEXT,

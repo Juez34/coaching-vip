@@ -20,6 +20,7 @@ export default function StudentProgressPage() {
   const [student, setStudent] = useState(null);
   const [logs, setLogs] = useState([]);
   const [programs, setPrograms] = useState([]);
+  const [trackedMovements, setTrackedMovements] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -27,12 +28,16 @@ export default function StudentProgressPage() {
     async function loadProgress() {
       try {
         setLoading(true);
-        const [{ data: profile, error: profileError }, { data: plannedPrograms, error: programsError }] = await Promise.all([
+        const { data: { user: coach } } = await supabase.auth.getUser();
+        if (!coach) throw new Error("Connectez-vous avec le compte coach.");
+        const [{ data: profile, error: profileError }, { data: plannedPrograms, error: programsError }, { data: settings, error: settingsError }] = await Promise.all([
           supabase.from("profiles").select("id, full_name, first_name, last_name").eq("id", studentId).maybeSingle(),
           supabase.from("programs").select("id, user_id, student_id, coach_client_id, title, scheduled_at, created_at, exercises(id, name, sets, reps, target_weight, coach_comment)").or(`student_id.eq.${studentId},user_id.eq.${studentId},coach_client_id.eq.${studentId}`).order("scheduled_at", { ascending: false }),
+          supabase.from("profiles").select("tracked_movements").eq("id", coach.id).maybeSingle(),
         ]);
         if (profileError) throw profileError;
         if (programsError) throw programsError;
+        if (settingsError) throw settingsError;
         let studentRecord = profile;
         if (!studentRecord) {
           const { data: offlineStudent, error: offlineError } = await supabase.from("coach_clients").select("id, full_name, email, linked_user_id").eq("id", studentId).single();
@@ -46,6 +51,7 @@ export default function StudentProgressPage() {
         setStudent(studentRecord);
         setLogs(workouts || []);
         setPrograms(plannedPrograms || []);
+        setTrackedMovements(settings?.tracked_movements || []);
       } catch (loadError) {
         if (active) setError(loadError.message || "Le suivi n’a pas pu être chargé.");
       } finally {
@@ -57,11 +63,11 @@ export default function StudentProgressPage() {
   }, [studentId]);
 
   const rows = useMemo(() => {
-    const completed = collectSessionProgressRows(logs);
+    const completed = collectSessionProgressRows(logs, trackedMovements);
     const completedProgramIds = new Set(logs.map((log) => log.program_id).filter(Boolean));
-    const pending = collectPlannedProgressRows(programs.filter((program) => !completedProgramIds.has(program.id)));
+    const pending = collectPlannedProgressRows(programs.filter((program) => !completedProgramIds.has(program.id)), trackedMovements);
     return [...completed, ...pending].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [logs, programs]);
+  }, [logs, programs, trackedMovements]);
   const completedCount = logs.length;
   const plannedCount = programs.filter((program) => !logs.some((log) => log.program_id === program.id)).length;
   const movements = useMemo(() => groupProgressByMovement(rows), [rows]);
@@ -102,7 +108,7 @@ export default function StudentProgressPage() {
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-[10px] font-bold uppercase text-slate-500">Mouvements suivis</p><p className="mt-1 text-2xl font-black text-white">{movements.length}</p></div>
         </section>
 
-        {movements.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center text-xs text-slate-400">Les performances apparaîtront ici après que l’élève aura enregistré une séance avec ses répétitions ou ses charges.</div> : (
+        {movements.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center text-xs text-slate-400">Ajoutez les mouvements à suivre dans les réglages coach. Les exercices absents du catalogue sont exclus du suivi.</div> : (
           <section className="space-y-4">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-400"><Dumbbell className="h-4 w-4 text-amber-400" />Suivi par mouvement</div>
             {movements.map((movement) => (

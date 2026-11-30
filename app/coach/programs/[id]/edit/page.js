@@ -22,6 +22,7 @@ function EditProgramForm() {
   const [clientId, setClientId] = useState(null);
   const [students, setStudents] = useState([]);
   const [studentRecords, setStudentRecords] = useState({});
+  const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([]);
 
   async function fetchProgramData() {
@@ -55,6 +56,8 @@ function EditProgramForm() {
       setClientId(program.coach_client_id || null);
 
       const { data: { user } } = await supabase.auth.getUser();
+      const { data: coachSettings } = await supabase.from("profiles").select("tracked_movements").eq("id", user.id).maybeSingle();
+      setTrackedMovements(coachSettings?.tracked_movements || []);
       const { data: assignments } = await supabase.from("student_coaches").select("student_id").eq("coach_id", user.id);
       const studentIds = (assignments || []).map((assignment) => assignment.student_id);
       const [{ data: profiles, error: profilesError }, { data: offline, error: offlineError }] = await Promise.all([
@@ -357,8 +360,10 @@ function EditProgramForm() {
                           handleExerciseChange(index, "name", e.target.value)
                         }
                         required
+                        list="coach-tracked-movements-edit"
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
                       />
+                      <datalist id="coach-tracked-movements-edit">{trackedMovements.map((movement) => <option key={movement} value={movement} />)}</datalist>
                     </div>
                     {!isSpecial && <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Poids cible (kg) - Optionnel</label>

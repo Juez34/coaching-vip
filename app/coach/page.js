@@ -100,6 +100,7 @@ export default function CoachDashboardPage() {
           <Users className="w-4 h-4 text-amber-400" />
           <span>Mes Élèves ({students.length})</span>
         </h2>
+        <Link href="/coach/settings/movements" className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300">Catalogue de suivi</Link>
         <Link href="/coach/students/new" className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"><UserPlus className="h-4 w-4" />Ajouter un élève sans compte</Link>
         </div>
 
