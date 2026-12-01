@@ -5,6 +5,7 @@ import Avatar from "../../../components/Avatar";
 import { Camera, Loader2, ArrowLeft, Save, User } from "lucide-react";
 import Link from "next/link";
 import { getPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../lib/personalRecords";
+import { isValidInternationalPhone, normalizeInternationalPhone } from "../../../lib/whatsapp";
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -90,11 +91,12 @@ export default function ProfilePage() {
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
+    if (!isValidInternationalPhone(phone)) { alert("Le numéro doit commencer par + et l’indicatif du pays, par exemple +33 6 12 34 56 78."); return; }
     try {
       setSaving(true);
       const { error } = await supabase
         .from("profiles")
-        .update({ full_name: fullName, personal_records: personalRecords, phone: phone.trim() || null })
+        .update({ full_name: fullName, personal_records: personalRecords, phone: normalizeInternationalPhone(phone) || null })
         .eq("id", user.id);
 
       if (error) throw error;
@@ -180,8 +182,8 @@ export default function ProfilePage() {
 
           <div>
             <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Téléphone pour WhatsApp</label>
-            <input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-amber-400" placeholder="+33 6 12 34 56 78" />
-            <p className="mt-1 text-[10px] text-slate-500">Votre coach pourra vous contacter sur WhatsApp.</p>
+            <input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-amber-400" placeholder="+33 6 12 34 56 78" pattern="[+][1-9][0-9 .()-]{7,22}" title="Indicatif du pays obligatoire, par exemple +33 6 12 34 56 78" />
+            <p className="mt-1 text-[10px] text-slate-500">Commencez par + et l’indicatif du pays, par exemple +33.</p>
           </div>
 
           <div>

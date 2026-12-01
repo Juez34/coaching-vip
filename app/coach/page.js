@@ -147,7 +147,13 @@ export default function CoachDashboardPage() {
             {filteredStudents.map((student, cardIndex) => (
               <div
                 key={student.id}
-                style={{ "--vip-card-image-position": `${35 + (cardIndex % 4) * 10}%` }}
+                style={{
+                  "--vip-card-count": String(filteredStudents.length),
+                  "--vip-card-mobile-size": `${filteredStudents.length * 100}%`,
+                  "--vip-card-image-size": `200% ${Math.ceil(filteredStudents.length / 2) * 100}%`,
+                  "--vip-card-image-position": `${cardIndex % 2 ? 100 : 0}% ${Math.ceil(filteredStudents.length / 2) > 1 ? (Math.floor(cardIndex / 2) / (Math.ceil(filteredStudents.length / 2) - 1)) * 100 : 0}%`,
+                  "--vip-card-mobile-position": `${filteredStudents.length > 1 ? (cardIndex / (filteredStudents.length - 1)) * 100 : 0}%`,
+                }}
                 className="vip-student-card group rounded-2xl border border-white/15 p-4 shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:border-amber-300/45 sm:p-5"
               >
                 <Link href={`/coach/students/${student.id}`} className="block">
