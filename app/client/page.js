@@ -39,7 +39,7 @@ export default function ClientDashboardPage() {
 
       const { data: progsData, error: progsErr } = await supabase
         .from("programs")
-        .select("*, exercises(id, name, sets, reps)")
+        .select("*, exercises(id, name, sets, reps, order_index)")
         .or(`student_id.eq.${user.id},user_id.eq.${user.id}`)
         .order("created_at", { ascending: false });
 
@@ -59,6 +59,14 @@ export default function ClientDashboardPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const removeFreeSession = async (programId) => {
+    if (!window.confirm("Supprimer cette séance libre ? Cette action est définitive.")) return;
+    const { error } = await supabase.from("programs").delete().eq("id", programId).eq("user_id", userProfile?.id);
+    if (error) { window.alert("La séance n’a pas pu être supprimée."); return; }
+    setPrograms((items) => items.filter((item) => item.id !== programId));
+    setWorkoutLogs((items) => items.filter((item) => item.program_id !== programId));
   };
 
   const calendarEvents = [
@@ -90,6 +98,8 @@ export default function ClientDashboardPage() {
       };
     }),
   ];
+  const todayKey = new Date().toLocaleDateString("sv-SE");
+  const todaysProgram = programs.find((program) => program.scheduled_at && new Date(program.scheduled_at).toLocaleDateString("sv-SE") === todayKey && !workoutLogs.some((log) => log.program_id === program.id));
   const orderedPrograms = [...programs].sort((a, b) => {
     const aDate = a.scheduled_at ? new Date(a.scheduled_at).getTime() : Number.POSITIVE_INFINITY;
     const bDate = b.scheduled_at ? new Date(b.scheduled_at).getTime() : Number.POSITIVE_INFINITY;
@@ -115,6 +125,7 @@ export default function ClientDashboardPage() {
           <h1 className="text-2xl font-black text-white mt-2">
             Bonjour, {userProfile?.full_name || "Sportif"} 👋
           </h1>
+          {todaysProgram && <Link href={`/client/workout/${todaysProgram.id}`} className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-gradient-to-r from-amber-400/15 to-orange-400/5 px-4 py-3 hover:border-amber-300"><span><span className="block text-[10px] font-black uppercase tracking-wider text-amber-300">Votre séance du jour</span><span className="mt-1 block text-sm font-bold text-white">{todaysProgram.title}</span></span><ChevronRight className="h-5 w-5 shrink-0 text-amber-300" /></Link>}
           <p className="text-xs text-slate-400 mt-1">
             Retrouvez vos séances et suivez vos progrès d'entraînement.
           </p>
@@ -214,6 +225,7 @@ export default function ClientDashboardPage() {
                 </Link>
                 {programLogs.map((log) => <Link key={log.id} href={`/client/history/${prog.id}/export?log=${log.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />PDF · {new Date(log.completed_at || log.created_at).toLocaleDateString("fr-FR")}</Link>)}
                 {!isDone && <Link href={`/client/history/${prog.id}/export`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
+                {prog.user_id === userProfile?.id && <div className="mt-2 flex gap-2"><Link href={`/client/create?edit=${prog.id}`} className="rounded-lg border border-sky-400/30 px-2.5 py-1.5 text-[10px] font-bold text-sky-300">Modifier ma séance</Link><button type="button" onClick={() => removeFreeSession(prog.id)} className="rounded-lg border border-rose-400/30 px-2.5 py-1.5 text-[10px] font-bold text-rose-300">Supprimer</button></div>}
                 </div>
               );
             })}

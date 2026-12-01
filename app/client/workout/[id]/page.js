@@ -301,7 +301,7 @@ export default function WorkoutSessionPage() {
           <span>Aperçu des exercices ({exercises.length})</span>
         </h2>
 
-        {exercises.map((ex, idx) => {
+        {exerciseGroups.map((group, groupIndex) => <section key={group.order_index ?? groupIndex} className="space-y-2">{group.items.length > 1 && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-amber-300">Superset · {group.items[0].exercise.sets} séries · enchaîner les exercices</div>}<div className={group.items.length > 1 ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : "space-y-2"}>{group.items.map(({ exercise: ex, index: idx }) => {
           const exerciseFormat = getExerciseFormat(ex.name);
           const isSpecial = exerciseFormat !== "standard";
           return (
@@ -329,7 +329,13 @@ export default function WorkoutSessionPage() {
                   const isDone = completedSets[key];
                   const perf = actualPerformances[key] || {};
 
-                  return (
+                  const exerciseGroups = [];
+  exercises.forEach((exercise, index) => {
+    const previous = exerciseGroups[exerciseGroups.length - 1];
+    if (previous && exercise.order_index != null && previous.order_index === exercise.order_index) previous.items.push({ exercise, index });
+    else exerciseGroups.push({ order_index: exercise.order_index, items: [{ exercise, index }] });
+  });
+  return (
                     <div key={setIdx} className={`p-2.5 rounded-lg border transition-all ${isDone ? "bg-amber-400/10 border-amber-400/50" : "bg-slate-950 border-slate-800"}`}>
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-[11px] font-bold uppercase text-slate-400">Série {setIdx + 1}</span>
@@ -378,7 +384,7 @@ export default function WorkoutSessionPage() {
               </div>
             )}
           </div>
-        ); })}
+        ); })}</div></section>)}
 
         {isStarted && (
           <div className="space-y-4 pt-4">
