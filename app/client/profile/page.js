@@ -14,7 +14,7 @@ export default function ProfilePage() {
   
   const [user, setUser] = useState(null);
   const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+33");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [personalRecords, setPersonalRecords] = useState({});
 
@@ -38,7 +38,7 @@ export default function ProfilePage() {
         if (error) throw error;
         if (profile) {
           setFullName(profile.full_name || "");
-          setPhone(profile.phone || "");
+          setPhone(profile.phone || "+33");
           setAvatarUrl(profile.avatar_url || "");
           setPersonalRecords(profile.personal_records || {});
         }

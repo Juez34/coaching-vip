@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { Dumbbell, ArrowRight, Lock, Mail, Phone, Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { isValidInternationalPhone, normalizeInternationalPhone } from "../../lib/whatsapp";
 
 export default function Login() {
   const router = useRouter();
@@ -13,7 +14,7 @@ export default function Login() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+33");
   
   // Remplacement de l'âge par la date de naissance
   const [birthDate, setBirthDate] = useState("");
@@ -56,6 +57,7 @@ export default function Login() {
       return;
     }
     if (isSignUp) {
+      if (!isValidInternationalPhone(phone)) { setErrorMessage("Le numéro doit commencer par + et l’indicatif du pays, par exemple +33 6 12 34 56 78."); return; }
       if (password.length < 8) {
         setErrorMessage("Le mot de passe doit contenir au moins 8 caractères.");
         return;
@@ -97,7 +99,7 @@ export default function Login() {
           first_name: cleanFirstName,
           last_name: cleanLastName,
           full_name: fullName,
-          phone: phone.trim() || null,
+          phone: normalizeInternationalPhone(phone),
         };
 
         if (role === "client") {
@@ -280,13 +282,16 @@ export default function Login() {
                   <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                   <input
                     type="tel"
-                    placeholder="06 12 34 56 78"
+                    placeholder="+33 6 12 34 56 78"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-9 pr-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                    pattern="[+][1-9][0-9 .()-]{7,22}"
+                    title="Indicatif du pays obligatoire, par exemple +33 6 12 34 56 78"
                     required
                   />
                 </div>
+                <p className="mt-1 text-[10px] text-slate-500">Commencez par + et l’indicatif du pays, par exemple +33.</p>
               </div>
 
               {/* CHAMPS SPÉCIFIQUES ÉLÈVE AVEC DATE DE NAISSANCE */}
