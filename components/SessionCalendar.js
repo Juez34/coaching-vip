@@ -131,7 +131,7 @@ function SessionCard({ event, isCoach, onDuplicate }) {
   );
 }
 
-export default function SessionCalendar({ events, isCoach = false, onSelectedDateChange, onDuplicate }) {
+export default function SessionCalendar({ events, isCoach = false, onSelectedDateChange, onDuplicate, toolbar }) {
   const today = new Date();
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(today));
   const [mode, setMode] = useState("month");
@@ -225,11 +225,11 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
 
   return (
     <section className="space-y-4" aria-label="Calendrier des séances">
-      <p className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-xs leading-relaxed text-slate-400">
-        Les séances prévues apparaissent à leur date programmée. Les séances réalisées apparaissent à leur date de réalisation.
-      </p>
-
       <div className="vip-calendar-shell rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
+        {toolbar && <div className="mb-4 border-b border-slate-700/60 pb-4">{toolbar}</div>}
+        <p className="mb-4 text-[10px] leading-relaxed text-slate-500">
+          Les séances prévues apparaissent à leur date programmée. Les séances réalisées apparaissent à leur date de réalisation.
+        </p>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-2 sm:justify-start">
             <button type="button" onClick={() => movePeriod(-1)} className="rounded-lg border border-slate-800 p-2 text-slate-300 hover:text-amber-400" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></button>
