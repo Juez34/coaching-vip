@@ -84,10 +84,16 @@ body {
 .min-h-screen.bg-slate-950 {
   background-color: transparent !important;
 }
-.vip-hero.vip-welcome-hero {
+.vip-welcome-hero {
+  isolation: isolate;
+}
+.vip-welcome-image {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
   background-image:
-    linear-gradient(90deg, rgba(16, 19, 31, 0.97) 0%, rgba(16, 19, 31, 0.87) 48%, rgba(16, 19, 31, 0.42) 100%),
-    url("/training-hero.png") !important;
+    linear-gradient(90deg, rgba(16, 19, 31, 0.58) 0%, rgba(16, 19, 31, 0.34) 54%, rgba(16, 19, 31, 0.12) 100%),
+    url("/training-hero.png");
   background-position: center, center right;
   background-size: cover;
 }
