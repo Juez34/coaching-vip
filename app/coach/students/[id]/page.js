@@ -4,13 +4,14 @@ import { supabase } from "../../../../lib/supabase";
 import { getExerciseFormat, parseTabataDetails } from "../../../../lib/exerciseFormat";
 import { 
   ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, Copy, Download, TrendingUp,
-  CheckCircle2, Clock, AlertCircle, ChevronRight, Mail, Send, Save 
+  CheckCircle2, Clock, AlertCircle, ChevronRight, Mail, Send, Save, Phone, MessageCircle 
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import SessionCalendar, { SessionViewToggle } from "../../../../components/SessionCalendar";
 import { getPersonalRecord, PERSONAL_RECORD_EXERCISES, hasPersonalRecord } from "../../../../lib/personalRecords";
 import { localDateKey } from "../../../../lib/sessionCalendar";
+import { getWhatsAppUrl } from "../../../../lib/whatsapp";
 
 export default function CoachStudentDetailPage() {
   const params = useParams();
@@ -24,6 +25,7 @@ export default function CoachStudentDetailPage() {
   const [sessionView, setSessionView] = useState("calendar");
   const [selectedCalendarDate, setSelectedCalendarDate] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
+  const [phoneDraft, setPhoneDraft] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
   const [sendingInvite, setSendingInvite] = useState(false);
   const [contactNotice, setContactNotice] = useState("");
@@ -48,6 +50,7 @@ export default function CoachStudentDetailPage() {
       }
       setStudent(studentData);
       setEmailDraft(studentData.email || "");
+      setPhoneDraft(studentData.phone || "");
 
       // 2. Programmes attribués avec aperçu des exercices
       const { data: progData, error: progErr } = await supabase
@@ -158,10 +161,10 @@ export default function CoachStudentDetailPage() {
     setSavingEmail(true);
     setContactNotice("");
     try {
-      const { error } = await supabase.from("coach_clients").update({ email: emailDraft.trim().toLowerCase() || null }).eq("id", studentId);
+      const { error } = await supabase.from("coach_clients").update({ email: emailDraft.trim().toLowerCase() || null, phone: phoneDraft.trim() || null }).eq("id", studentId);
       if (error) throw error;
-      setStudent((current) => ({ ...current, email: emailDraft.trim().toLowerCase() || null }));
-      setContactNotice("Adresse e-mail enregistrée.");
+      setStudent((current) => ({ ...current, email: emailDraft.trim().toLowerCase() || null, phone: phoneDraft.trim() || null }));
+      setContactNotice("Coordonnées enregistrées.");
     } catch (error) {
       setContactNotice(error.message || "Impossible d’enregistrer l’adresse e-mail.");
     } finally { setSavingEmail(false); }
@@ -211,9 +214,11 @@ export default function CoachStudentDetailPage() {
               {student?.full_name || "Élève sans nom"}
             </h1>
             <p className="text-xs text-slate-400">{student?.email || "Pas d'email"}</p>
+            {getWhatsAppUrl(student?.phone) && <a href={getWhatsAppUrl(student.phone)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-md text-[11px] font-bold text-emerald-300 hover:text-emerald-200"><MessageCircle className="h-3.5 w-3.5" />Contacter sur WhatsApp</a>}
             {student?.is_offline_client && <span className="mt-1 inline-flex rounded-full border border-sky-400/20 bg-sky-400/5 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-300">{student.is_offline ? "Dossier sans compte" : "Compte activé"}</span>}
             {student?.is_offline_client && <div className="mt-3 flex max-w-xl flex-wrap items-center gap-2">
               <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"><Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" /><input type="email" value={emailDraft} onChange={(event) => setEmailDraft(event.target.value)} disabled={!student.is_offline} placeholder="E-mail de l’élève" className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none disabled:text-slate-400" /></label>
+              <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"><Phone className="h-3.5 w-3.5 shrink-0 text-slate-500" /><input type="tel" value={phoneDraft} onChange={(event) => setPhoneDraft(event.target.value)} disabled={!student.is_offline} placeholder="Téléphone / WhatsApp" className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none disabled:text-slate-400" /></label>
               {student.is_offline && <button type="button" onClick={handleSaveContactEmail} disabled={savingEmail} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 hover:border-amber-400/40 disabled:opacity-50"><Save className="h-3.5 w-3.5" />Enregistrer</button>}
               {student.is_offline && <button type="button" onClick={handleSendActivation} disabled={sendingInvite || !student.email} title={!student.email ? "Enregistrez d’abord une adresse e-mail" : "Envoyer le lien d’activation"} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-2 text-[10px] font-black text-slate-950 hover:bg-amber-300 disabled:opacity-40">{sendingInvite ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Envoyer le lien d’activation</button>}
               {contactNotice && <p role="status" className="basis-full text-[10px] text-slate-300">{contactNotice}</p>}

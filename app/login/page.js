@@ -212,9 +212,7 @@ export default function Login() {
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl my-8">
         <div className="flex flex-col items-center mb-6">
-          <div className="w-12 h-12 bg-amber-400/10 border border-amber-400/20 rounded-2xl flex items-center justify-center mb-3">
-            <Dumbbell className="w-6 h-6 text-amber-400" />
-          </div>
+          <img src="/logo.webp" alt="Coaching VIP" className="mb-3 max-h-28 w-auto object-contain" />
           <h1 className="text-xl font-black text-white">COACHING VIP</h1>
           <p className="text-xs text-slate-400 mt-1">
             {isSignUp ? `Création de compte (${role === 'coach' ? 'Coach' : 'Élève'})` : "Accède à ton espace personnel"}
