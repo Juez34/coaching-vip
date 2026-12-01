@@ -142,12 +142,12 @@ export default function CoachDashboardPage() {
             Aucun élève ne correspond à « {studentSearch} ».
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+          <div className="vip-student-card-grid grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {filteredStudents.map((student) => (
               <Link
                 key={student.id}
                 href={`/coach/students/${student.id}`}
-                className="group block rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 to-slate-950/95 p-4 shadow-lg shadow-black/10 transition-all hover:-translate-y-0.5 hover:border-amber-400/40 hover:shadow-amber-400/5 sm:p-5"
+                className="vip-student-card group block rounded-2xl border border-white/15 p-4 shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:border-amber-300/45 sm:p-5"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">

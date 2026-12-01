@@ -50,8 +50,30 @@ body {
 }
 .vip-calendar-shell {
   border-color: rgba(148, 163, 184, 0.16) !important;
-  background: linear-gradient(145deg, rgba(20, 23, 35, 0.96), rgba(14, 16, 25, 0.96)) !important;
+  background:
+    radial-gradient(ellipse at 8% 2%, rgba(245, 158, 11, 0.12), transparent 38%),
+    radial-gradient(ellipse at 94% 92%, rgba(99, 102, 241, 0.12), transparent 42%),
+    linear-gradient(145deg, rgba(20, 23, 35, 0.96), rgba(14, 16, 25, 0.96)) !important;
   box-shadow: 0 24px 60px -46px rgba(129, 140, 248, 0.5);
+}
+.vip-student-card-grid {
+  isolation: isolate;
+  padding: 0.5rem;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 1.6rem;
+  background-image:
+    linear-gradient(135deg, rgba(7, 9, 16, 0.38), rgba(7, 9, 16, 0.58)),
+    url("/training-hero.png");
+  background-position: center, 68% center;
+  background-size: cover;
+}
+.vip-student-card {
+  background: rgba(9, 12, 21, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.vip-student-card:hover {
+  background: rgba(9, 12, 21, 0.68);
 }
 .vip-calendar-day {
   min-height: 5.25rem;
@@ -62,7 +84,7 @@ body {
 }
 .vip-calendar-day[aria-pressed="true"] {
   background: linear-gradient(145deg, rgba(245, 158, 11, 0.17), rgba(245, 158, 11, 0.06));
-  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.14);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.16), inset 0 0 0 1px rgba(251, 191, 36, 0.14);
 }
 .vip-session-card {
   box-shadow: 0 12px 30px -24px rgba(0, 0, 0, 0.85);
