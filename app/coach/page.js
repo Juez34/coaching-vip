@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Loader2, User, Users, ChevronRight, ShieldCheck, UserPlus 
+  Loader2, Users, ChevronRight, ShieldCheck, UserPlus, Search, Dumbbell 
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ export default function CoachDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState([]);
   const [coachProfile, setCoachProfile] = useState(null);
+  const [studentSearch, setStudentSearch] = useState("");
 
   useEffect(() => {
     fetchCoachData();
@@ -67,6 +68,12 @@ export default function CoachDashboardPage() {
     }
   };
 
+  const filteredStudents = students.filter((student) => {
+    const query = studentSearch.trim().toLocaleLowerCase("fr");
+    if (!query) return true;
+    return [student.full_name, student.email].some((value) => String(value || "").toLocaleLowerCase("fr").includes(query));
+  });
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
@@ -78,67 +85,92 @@ export default function CoachDashboardPage() {
   return (
     <div className="vip-dashboard min-h-screen bg-transparent text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
       {/* En-tête Coach */}
-      <div className="mb-7 flex flex-col items-start justify-between gap-4 overflow-hidden vip-hero rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 sm:flex-row sm:items-center sm:p-8">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20 flex items-center gap-1.5 w-fit">
-            <ShieldCheck className="w-3.5 h-3.5" /> Espace Coach
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-white mt-2">
-            Bonjour, {coachProfile?.full_name || "Coach"}
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Gère tes élèves et leurs programmes d'entraînement.
-          </p>
+      <div className="relative mb-7 overflow-hidden vip-hero vip-welcome-hero rounded-3xl border border-slate-800 p-5 shadow-2xl shadow-black/20 sm:p-7">
+        <div className="vip-welcome-image" aria-hidden="true" />
+        <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/20 bg-slate-950/45 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-200 backdrop-blur">
+              <ShieldCheck className="h-3.5 w-3.5" /> Espace coach
+            </span>
+            <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">
+              Bonjour, {coachProfile?.full_name || "Coach"} 👋
+            </h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Un espace clair pour suivre vos élèves et préparer leurs séances.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/coach/students/new" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 shadow-lg shadow-amber-950/20 transition hover:bg-amber-300">
+              <UserPlus className="h-4 w-4" /> Ajouter un élève
+            </Link>
+            <Link href="/coach/settings/movements" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-slate-950/45 px-4 py-2.5 text-xs font-bold text-white backdrop-blur transition hover:border-amber-300/40">
+              <Dumbbell className="h-4 w-4 text-amber-300" /> Catalogue
+            </Link>
+          </div>
         </div>
-
       </div>
-
-      {/* Liste des Élèves */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-3 sm:p-4">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-          <Users className="w-4 h-4 text-amber-400" />
-          <span>Mes Élèves ({students.length})</span>
-        </h2>
-        <Link href="/coach/settings/movements" className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/50 hover:text-amber-300">Catalogue de suivi</Link>
-        <Link href="/coach/students/new" className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-amber-300"><UserPlus className="h-4 w-4" />Ajouter un élève sans compte</Link>
+      {/* Liste des élèves */}
+      <section aria-labelledby="coach-students-heading">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 id="coach-students-heading" className="flex items-center gap-2 text-base font-black text-white sm:text-lg">
+              <Users className="h-5 w-5 text-amber-400" />
+              Mes élèves
+              <span className="rounded-full border border-slate-700 bg-slate-900/80 px-2 py-0.5 text-[10px] font-bold text-slate-300">{students.length}</span>
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">Ouvrez un dossier pour consulter les séances et le suivi.</p>
+          </div>
+          <label className="flex min-h-10 w-full items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/75 px-3 text-slate-400 shadow-sm sm:max-w-xs">
+            <Search className="h-4 w-4 shrink-0" />
+            <input
+              type="search"
+              value={studentSearch}
+              onChange={(event) => setStudentSearch(event.target.value)}
+              placeholder="Rechercher un élève"
+              aria-label="Rechercher un élève"
+              className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-slate-500"
+            />
+          </label>
         </div>
 
         {students.length === 0 ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">
-            Aucun élève ne t'est attribué pour le moment.
+          <div className="vip-panel rounded-2xl border border-slate-800 p-8 text-center text-xs text-slate-400">
+            Aucun élève n’est associé à votre espace pour le moment.
+          </div>
+        ) : filteredStudents.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 p-8 text-center text-xs text-slate-400">
+            Aucun élève ne correspond à « {studentSearch} ».
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {students.map((student) => (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+            {filteredStudents.map((student) => (
               <Link
                 key={student.id}
                 href={`/coach/students/${student.id}`}
-                className="group block rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-5 shadow-lg shadow-black/10 transition-all hover:-translate-y-0.5 hover:border-amber-400/40 hover:shadow-amber-400/5"
+                className="group block rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 to-slate-950/95 p-4 shadow-lg shadow-black/10 transition-all hover:-translate-y-0.5 hover:border-amber-400/40 hover:shadow-amber-400/5 sm:p-5"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 font-bold text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-300/20 bg-amber-400/10 text-sm font-black text-amber-300 transition group-hover:bg-amber-400/15">
                       {student.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}
                     </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-white group-hover:text-amber-400 transition-colors">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-bold text-white transition-colors group-hover:text-amber-300">
                         {student.full_name || "Élève sans nom"}
                       </h3>
-                      <p className="text-[11px] text-slate-500">
-                        {student.email || "Pas d'email"}
-                      </p>
-                      {student.is_offline && <span className="mt-1 inline-block rounded-full border border-sky-400/20 bg-sky-400/5 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-300">Suivi coach · sans compte</span>}
+                      <p className="mt-0.5 truncate text-[11px] text-slate-400">{student.email || "Pas d’adresse e-mail"}</p>
+                      {student.is_offline && <span className="mt-1 inline-block rounded-full border border-sky-400/20 bg-sky-400/5 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-300">Dossier coach</span>}
                     </div>
                   </div>
-
-                  <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-950/50 text-slate-500 transition group-hover:border-amber-400/30 group-hover:text-amber-300" aria-hidden="true">
+                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </span>
                 </div>
               </Link>
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
