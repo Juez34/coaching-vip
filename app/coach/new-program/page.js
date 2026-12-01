@@ -404,9 +404,7 @@ function NewProgramForm() {
                     onBlur={() => setTimeout(() => setActiveMovementIndex((current) => current === index ? null : current), 140)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                     required
-                    list="coach-tracked-movements"
                   />
-                  <datalist id="coach-tracked-movements">{trackedMovements.map((movement) => <option key={movement} value={movement} />)}</datalist>
                   <p className="mt-1 text-[10px] text-slate-500">Le suivi reprend uniquement les mouvements du catalogue coach.</p>
                   {activeMovementIndex === index && exo.name.trim() && trackedMovements.some((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(exo.name)) && normalizeMovementName(movement) !== normalizeMovementName(exo.name)) && <div className="mt-1 rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-xl">{trackedMovements.filter((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(exo.name)) && normalizeMovementName(movement) !== normalizeMovementName(exo.name)).slice(0, 6).map((movement) => <button key={movement} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { handleExerciseChange(index, "name", movement); setActiveMovementIndex(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-amber-400/10 hover:text-amber-300">{movement}</button>)}</div>}
                   {previousMovement && <div className="mt-2 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3 text-[10px] text-slate-300">
