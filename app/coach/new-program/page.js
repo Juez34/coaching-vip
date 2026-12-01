@@ -369,7 +369,7 @@ function NewProgramForm() {
             return (
             <div
               key={index}
-              className={`rounded-2xl border p-4 sm:p-5 space-y-3 relative ${exo.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-slate-800 bg-slate-900"} ${exo.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
+              className={`rounded-2xl border p-4 sm:p-5 space-y-3 relative ${exo.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-blue-400/40 bg-blue-950/35"} ${exo.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
             >
               <div className="flex justify-between items-center pb-2 border-b border-slate-800/80">
                 <span className="text-xs font-bold text-amber-400">{exo.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>

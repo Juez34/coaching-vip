@@ -327,7 +327,7 @@ export default function CoachStudentDetailPage() {
                         {exercisesList.map((exo) => (
                           <span
                             key={exo.id}
-                            className={`text-[11px] border px-2.5 py-1 rounded-lg ${exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-slate-800 bg-slate-900 text-slate-300"}`}
+                            className={`text-[11px] border px-2.5 py-1 rounded-lg ${exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-blue-400/30 bg-blue-500/10 text-blue-100"}`}
                           >
                             <strong className="text-white">{exo.name}</strong> {exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 && <span className="ml-1 rounded bg-violet-400/15 px-1.5 py-0.5 text-[9px] font-black text-violet-200">Superset</span>} 
                             {getExerciseFormat(exo.name) === "tabata" ? <span className="ml-1 text-fuchsia-200">({parseTabataDetails(exo.reps).work}s/{parseTabataDetails(exo.reps).rest}s · {exo.sets} tours)</span> : exo.sets && exo.reps && <span className="text-slate-500 ml-1">({exo.sets}x{exo.reps})</span>}

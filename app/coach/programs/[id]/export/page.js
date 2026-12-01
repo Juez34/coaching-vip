@@ -127,7 +127,7 @@ export default function ExportWorkoutPage() {
                 const format = getExerciseFormat(exercise.name);
                 const isSpecial = format !== "standard";
                 const tabata = parseTabataDetails(exercise.reps);
-                return <section key={exercise.id} className={`pdf-card rounded-xl border-2 p-4 ${group.isSuperset ? "border-violet-300 bg-violet-50" : format === "warmup" ? "border-cyan-300 bg-cyan-50" : format === "wod" ? "border-orange-300 bg-orange-50" : format === "tabata" ? "border-fuchsia-300 bg-fuchsia-50" : "border-slate-200 bg-white"}`}>
+                return <section key={exercise.id} className={`pdf-card rounded-xl border-2 p-4 ${group.isSuperset ? "border-violet-300 bg-violet-50" : format === "warmup" ? "border-cyan-300 bg-cyan-50" : format === "wod" ? "border-orange-300 bg-orange-50" : format === "tabata" ? "border-fuchsia-300 bg-fuchsia-50" : "border-blue-300 bg-blue-50"}`}>
                   <h2 className="text-sm font-black text-slate-950">{exercise.name}</h2>
                   <p className="mt-2 text-xs font-semibold text-slate-600">{format === "tabata" ? `${tabata.work}s travail · ${tabata.rest}s repos · ${exercise.sets} tours` : isSpecial ? (format === "wod" ? "WOD" : "Échauffement") : `${exercise.sets || "—"} séries · ${exercise.reps || "—"} répétitions${exercise.target_weight ? ` · ${exercise.target_weight} kg` : ""}`}</p>
                   {format === "tabata" && tabata.description ? <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{tabata.description}</p> : isSpecial && format !== "tabata" && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{exercise.reps}</p>}

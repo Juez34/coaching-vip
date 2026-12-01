@@ -260,7 +260,7 @@ export default function ClientCreateWorkoutPage() {
             const isSpecial = exerciseFormat !== "standard";
             const isTabata = exerciseFormat === "tabata";
             return (
-            <div key={idx} className={`rounded-2xl border p-4 space-y-3 shadow-lg relative ${ex.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-slate-800 bg-slate-900"} ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}>
+            <div key={idx} className={`rounded-2xl border p-4 space-y-3 shadow-lg relative ${ex.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-blue-400/40 bg-blue-950/35"} ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}>
               <div className="flex justify-between items-center">
                 <span className="text-xs font-black text-amber-400 uppercase">{ex.superset_group ? "Superset · " : "Exercice · "}{idx + 1}</span>
                 <div className="flex items-center gap-2">
