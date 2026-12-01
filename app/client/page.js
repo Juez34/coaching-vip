@@ -213,7 +213,7 @@ export default function ClientDashboardPage() {
                             key={exo.id}
                             className="text-[11px] bg-slate-900 border border-slate-800 text-slate-300 px-2.5 py-1 rounded-lg"
                           >
-                            <strong className="text-white">{exo.name}</strong> 
+                            <strong className="text-white">{exo.name}</strong> {exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 && <span className="rounded bg-amber-400/10 px-1 text-[9px] font-black text-amber-300">Superset</span>} 
                             {exo.sets && exo.reps && (
                               <span className="text-slate-500 ml-1">({exo.sets}x{exo.reps})</span>
                             )}
