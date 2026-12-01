@@ -107,6 +107,25 @@ export default function ClientDashboardPage() {
     return aDate - bDate || new Date(b.created_at) - new Date(a.created_at);
   });
 
+  const sessionsToolbar = (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-white sm:text-base">
+          <Dumbbell className="h-4 w-4 text-amber-400" />
+          <span>Mes entraînements</span>
+        </h2>
+        <div className="flex items-center gap-2" aria-label="Résumé des séances">
+          <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold text-amber-200">{programs.filter((program) => !workoutLogs.some((log) => log.program_id === program.id)).length} à venir</span>
+          <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">{workoutLogs.length} réalisées</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SessionViewToggle view={sessionView} onChange={setSessionView} />
+        <Link href="/client/create" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"><Plus className="h-4 w-4" />Séance libre</Link>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
@@ -118,7 +137,7 @@ export default function ClientDashboardPage() {
   return (
     <div className="vip-dashboard min-h-screen bg-transparent text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
       {/* En-tête Profil Client avec bouton d'accès au Profil */}
-      <div className="relative overflow-hidden vip-hero rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 mb-7 flex items-center justify-between sm:p-8">
+      <div className="relative overflow-hidden vip-hero vip-welcome-hero rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 mb-7 flex items-center justify-between sm:p-8">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
             Espace Élève
@@ -142,22 +161,11 @@ export default function ClientDashboardPage() {
         </Link>
       </div>
 
-      <section className="mb-7 grid grid-cols-3 gap-2 sm:gap-3" aria-label="Résumé de votre entraînement">
-        <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-3 sm:p-4"><p className="text-[9px] font-bold uppercase tracking-wide text-amber-200/70">À venir</p><p className="mt-1 text-xl font-black text-white">{programs.filter((program) => !workoutLogs.some((log) => log.program_id === program.id)).length}</p></div>
-        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-3 sm:p-4"><p className="text-[9px] font-bold uppercase tracking-wide text-emerald-200/70">Réalisées</p><p className="mt-1 text-xl font-black text-white">{workoutLogs.length}</p></div>
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/70 p-3 sm:p-4"><p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Exercices</p><p className="mt-1 text-xl font-black text-white">{programs.reduce((sum, program) => sum + (program.exercises?.length || 0), 0)}</p></div>
-      </section>
+
 
       {/* Section des Séances */}
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-3 sm:p-4">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <Dumbbell className="w-4 h-4 text-amber-400" />
-            <span>Vos séances d'entraînement ({programs.length})</span>
-          </h2>
-          <SessionViewToggle view={sessionView} onChange={setSessionView} />
-          <Link href="/client/create" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300"><Plus className="h-4 w-4" />Ajouter une séance libre</Link>
-        </div>
+        {sessionView === "list" && <div className="vip-calendar-shell rounded-2xl border border-slate-800 p-3 sm:p-5">{sessionsToolbar}</div>}
 
         {programs.length === 0 && sessionView === "list" ? (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">
@@ -167,7 +175,7 @@ export default function ClientDashboardPage() {
           sessionView === "calendar" ? (
             <>
               {programs.length === 0 && workoutLogs.length === 0 && <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-400">Aucun programme assigné pour le moment. Votre coach prépare votre séance !</div>}
-              <SessionCalendar events={calendarEvents} />
+              <SessionCalendar events={calendarEvents} toolbar={sessionsToolbar} />
             </>
           ) : <div className="space-y-4">
             {orderedPrograms.map((prog) => {

@@ -79,3 +79,18 @@ body {
 @media (max-width: 640px) {
   .vip-calendar-day { min-height: 4.25rem; }
 }
+
+/* Shared Coaching VIP surface for every dark page and loading screen. */
+.min-h-screen.bg-slate-950 {
+  background-color: transparent !important;
+}
+.vip-hero.vip-welcome-hero {
+  background-image:
+    linear-gradient(90deg, rgba(16, 19, 31, 0.97) 0%, rgba(16, 19, 31, 0.87) 48%, rgba(16, 19, 31, 0.42) 100%),
+    url("/training-hero.png") !important;
+  background-position: center, center right;
+  background-size: cover;
+}
+.vip-welcome-hero h1 {
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
+}
