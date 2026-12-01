@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { localDateInputValue } from "../../../lib/sessionCalendar";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../lib/personalRecords";
 import DatePickerField from "../../../components/DatePickerField";
-import { getExerciseFormat, isOpenFormatExercise } from "../../../lib/exerciseFormat";
+import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../lib/exerciseFormat";
 import { collectSessionProgressRows, groupProgressByMovement, normalizeMovementName } from "../../../lib/sessionProgress";
 
 function NewProgramForm() {
@@ -226,11 +226,12 @@ function NewProgramForm() {
           if (!orderByGroup.has(exo.superset_group)) orderByGroup.set(exo.superset_group, nextOrderIndex++);
           order_index = orderByGroup.get(exo.superset_group);
         } else order_index = nextOrderIndex++;
-        const isSpecial = isOpenFormatExercise(exo.name);
+        const exerciseFormat = getExerciseFormat(exo.name);
+        const isSpecial = exerciseFormat !== "standard";
         return {
           program_id: program.id,
           name: exo.name.trim() || `Exercice #${index + 1}`,
-          sets: isSpecial ? "1" : (exo.superset_group ? setCountByGroup.get(exo.superset_group) : exo.sets) ? String(exo.superset_group ? setCountByGroup.get(exo.superset_group) : exo.sets) : "3",
+          sets: exerciseFormat === "tabata" ? String(exo.sets || "8") : isSpecial ? "1" : (exo.superset_group ? setCountByGroup.get(exo.superset_group) : exo.sets) ? String(exo.superset_group ? setCountByGroup.get(exo.superset_group) : exo.sets) : "3",
           reps: exo.reps ? String(exo.reps) : "10",
           target_weight: isSpecial ? null : exo.target_weight ? String(exo.target_weight) : null,
           coach_comment: exo.coach_comment ? exo.coach_comment.trim() : null,
@@ -363,11 +364,12 @@ function NewProgramForm() {
             const personalRecord = findPersonalRecord(exo.name, selectedStudentRecords);
             const exerciseFormat = getExerciseFormat(exo.name);
             const isSpecial = exerciseFormat !== "standard";
+            const isTabata = exerciseFormat === "tabata";
             const previousMovement = movementHistory[normalizeMovementName(exo.name)];
             return (
             <div
               key={index}
-              className={`bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 relative ${exo.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
+              className={`rounded-2xl border p-4 sm:p-5 space-y-3 relative ${exo.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-slate-800 bg-slate-900"} ${exo.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
             >
               <div className="flex justify-between items-center pb-2 border-b border-slate-800/80">
                 <span className="text-xs font-bold text-amber-400">{exo.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>
@@ -414,8 +416,8 @@ function NewProgramForm() {
                   </div>}
                 </div>
 
-                {!isSpecial && <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                {isTabata ? <div><label className="block text-[10px] font-bold uppercase text-fuchsia-200 mb-1">Nombre de tours</label><input type="number" min="1" value={exo.sets} onChange={(e) => handleExerciseChange(index, "sets", e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" /></div> : !isSpecial && <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
                     {exo.superset_group ? "Séries (communes au superset)" : "Séries"}
                   </label>
                   <input
@@ -427,8 +429,8 @@ function NewProgramForm() {
                   />
                 </div>}
 
-                <div className={isSpecial ? "sm:col-span-2" : ""}>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                {isTabata ? <div className="sm:col-span-2 space-y-2 rounded-xl border border-fuchsia-300/20 bg-fuchsia-950/20 p-3"><p className="text-[10px] font-black uppercase tracking-wide text-fuchsia-200">Paramètres Tabata</p><div className="grid grid-cols-2 gap-2"><label className="text-[9px] uppercase text-slate-400">Travail (sec)<input type="number" min="1" value={parseTabataDetails(exo.reps).work} onChange={(e) => handleExerciseChange(index, "reps", serializeTabataDetails({...parseTabataDetails(exo.reps), work:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white" /></label><label className="text-[9px] uppercase text-slate-400">Repos (sec)<input type="number" min="0" value={parseTabataDetails(exo.reps).rest} onChange={(e) => handleExerciseChange(index, "reps", serializeTabataDetails({...parseTabataDetails(exo.reps), rest:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white" /></label></div><label className="block text-[9px] uppercase text-slate-400">Description des exercices<textarea rows={2} value={parseTabataDetails(exo.reps).description} onChange={(e) => handleExerciseChange(index, "reps", serializeTabataDetails({...parseTabataDetails(exo.reps), description:e.target.value}))} placeholder="Décrire le ou les exercices à réaliser" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white" /></label></div> : <div className={isSpecial ? "sm:col-span-2" : ""}>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
                     {exerciseFormat === "wod" ? "Contenu du WOD" : exerciseFormat === "warmup" ? "Détails de l’échauffement" : "Répétitions / Durée"}
                   </label>
                   {isSpecial ? <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Décrivez le format et le contenu du WOD" : "Décrivez l’échauffement"} value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" /> : <input type="text" placeholder="Ex: 10-12 ou 45s" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />}

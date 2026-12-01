@@ -5,7 +5,7 @@ import { Plus, ArrowLeft, ArrowUp, ArrowDown, Loader2, Dumbbell, Trash2, Message
 import Link from "next/link";
 import DatePickerField from "../../../components/DatePickerField";
 import { localDateKey, localDateInputValue } from "../../../lib/sessionCalendar";
-import { getExerciseFormat, isOpenFormatExercise } from "../../../lib/exerciseFormat";
+import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../lib/exerciseFormat";
 
 export default function ClientCreateWorkoutPage() {
   const [title, setTitle] = useState("");
@@ -160,10 +160,11 @@ export default function ClientCreateWorkoutPage() {
           if (!orderByGroup.has(exercise.superset_group)) orderByGroup.set(exercise.superset_group, nextOrderIndex++);
           order_index = orderByGroup.get(exercise.superset_group);
         } else order_index = nextOrderIndex++;
-        const isSpecial = isOpenFormatExercise(exercise.name);
+        const exerciseFormat = getExerciseFormat(exercise.name);
+        const isSpecial = exerciseFormat !== "standard";
         return {
           program_id: programId, name: exercise.name.trim(),
-          sets: isSpecial ? 1 : Number(exercise.superset_group ? setCountByGroup.get(exercise.superset_group) : exercise.sets) || 3,
+          sets: exerciseFormat === "tabata" ? Number(exercise.sets) || 8 : isSpecial ? 1 : Number(exercise.superset_group ? setCountByGroup.get(exercise.superset_group) : exercise.sets) || 3,
           reps: exercise.reps || "10-12", target_weight: isSpecial ? null : exercise.target_weight || null,
           coach_comment: exercise.coach_comment?.trim() || null, order_index,
         };
@@ -257,8 +258,9 @@ export default function ClientCreateWorkoutPage() {
           {exercises.map((ex, idx) => {
             const exerciseFormat = getExerciseFormat(ex.name);
             const isSpecial = exerciseFormat !== "standard";
+            const isTabata = exerciseFormat === "tabata";
             return (
-            <div key={idx} className={`bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg relative ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}>
+            <div key={idx} className={`rounded-2xl border p-4 space-y-3 shadow-lg relative ${ex.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-slate-800 bg-slate-900"} ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}>
               <div className="flex justify-between items-center">
                 <span className="text-xs font-black text-amber-400 uppercase">{ex.superset_group ? "Superset · " : "Exercice · "}{idx + 1}</span>
                 <div className="flex items-center gap-2">
@@ -291,7 +293,7 @@ export default function ClientCreateWorkoutPage() {
               />
 
               <div className="grid grid-cols-2 gap-2">
-                {!isSpecial && <div>
+                {isTabata ? <div><label className="block text-[9px] uppercase text-fuchsia-200 mb-1">Nombre de tours</label><input type="number" min="1" value={ex.sets} onChange={(e) => handleExerciseFieldChange(idx, "sets", e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 py-1.5 px-2 text-xs text-white" /></div> : !isSpecial && <div>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">Séries</label>
                   <input
                     type="number"
@@ -302,7 +304,7 @@ export default function ClientCreateWorkoutPage() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />
                 </div>}
-                <div className={isSpecial ? "col-span-2" : ""}>
+                {isTabata ? <div className="col-span-2 space-y-2 rounded-xl border border-fuchsia-300/20 bg-fuchsia-950/20 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-fuchsia-200">Paramètres Tabata</p><div className="grid grid-cols-2 gap-2"><label className="text-[9px] uppercase text-slate-400">Travail (sec)<input type="number" min="1" value={parseTabataDetails(ex.reps).work} onChange={(e) => handleExerciseFieldChange(idx, "reps", serializeTabataDetails({...parseTabataDetails(ex.reps), work:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white" /></label><label className="text-[9px] uppercase text-slate-400">Repos (sec)<input type="number" min="0" value={parseTabataDetails(ex.reps).rest} onChange={(e) => handleExerciseFieldChange(idx, "reps", serializeTabataDetails({...parseTabataDetails(ex.reps), rest:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white" /></label></div><label className="block text-[9px] uppercase text-slate-400">Description<textarea rows={2} value={parseTabataDetails(ex.reps).description} onChange={(e) => handleExerciseFieldChange(idx, "reps", serializeTabataDetails({...parseTabataDetails(ex.reps), description:e.target.value}))} placeholder="Décrire les exercices à réaliser" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white" /></label></div> : <div className={isSpecial ? "col-span-2" : ""}>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">{exerciseFormat === "wod" ? "Contenu du WOD" : exerciseFormat === "warmup" ? "Détails de l’échauffement" : "Répétitions"}</label>
                   {isSpecial ? <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Décrivez le format et le contenu du WOD" : "Décrivez l’échauffement"} value={ex.reps} onChange={(e) => { const updated = [...exercises]; updated[idx].reps = e.target.value; setExercises(updated); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white resize-y" /> : <input
                     type="text" value={ex.reps}

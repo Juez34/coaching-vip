@@ -143,6 +143,15 @@ export default function ClientProgramHistoryPage() {
             }
 
             let performancesList = Array.isArray(rawPerf) ? rawPerf : [];
+            const detailGroups = [];
+            performancesList.forEach((exo, idx) => {
+              const source = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === (exo.name || `Exercice #${idx + 1}`));
+              const superset = source?.order_index != null && programExercises.filter((item) => item.order_index === source.order_index).length > 1;
+              const key = superset ? `superset-${source.order_index}` : `exercise-${idx}`;
+              let group = detailGroups.find((item) => item.key === key);
+              if (!group) { group = { key, superset, items: [] }; detailGroups.push(group); }
+              group.items.push({ exo, idx });
+            });
 
             return (
               <div
@@ -208,14 +217,14 @@ export default function ClientProgramHistoryPage() {
 
                     {performancesList.length > 0 ? (
                       <div className="space-y-3">
-                        {performancesList.map((exo, idx) => {
+                        {detailGroups.map((group) => <div key={group.key} className={group.superset ? "rounded-2xl border-2 border-violet-400/40 bg-violet-500/5 p-2" : ""}><div className={group.superset ? "grid grid-cols-2 gap-2" : "space-y-3"}>{group.items.map(({ exo, idx }) => {
                           const exoName = exo.name || `Exercice #${idx + 1}`;
                           const sourceExercise = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === exoName);
                           const supersetCount = sourceExercise?.order_index == null ? 0 : programExercises.filter((item) => item.order_index === sourceExercise.order_index).length;
                           const setsArr = Array.isArray(exo.sets) ? exo.sets : [];
 
                           return (
-                            <div key={idx} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                            <div key={idx} className={`rounded-xl border p-3.5 space-y-2 ${supersetCount > 1 ? "border-violet-300/40 bg-violet-950/20" : "border-slate-800 bg-slate-900"}`}>
                               <div className="flex justify-between items-center">
                                 <span><span className="font-bold text-white text-xs">{exoName}</span>{supersetCount > 1 && <span className="ml-2 rounded-full bg-amber-400/10 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-amber-300">Superset · {sourceExercise.sets} séries communes</span>}</span>
                                 {exo.comment && (
@@ -245,7 +254,7 @@ export default function ClientProgramHistoryPage() {
                               </div>
                             </div>
                           );
-                        })}
+                        })}</div></div>)}
                       </div>
                     ) : (
                       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center text-xs text-slate-400">
