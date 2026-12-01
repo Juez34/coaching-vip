@@ -11,7 +11,7 @@ export default function CreateOfflineStudentPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+33");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 

@@ -26,7 +26,7 @@ export default function CoachStudentDetailPage() {
   const [sessionView, setSessionView] = useState("calendar");
   const [selectedCalendarDate, setSelectedCalendarDate] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
-  const [phoneDraft, setPhoneDraft] = useState("");
+  const [phoneDraft, setPhoneDraft] = useState("+33");
   const [savingEmail, setSavingEmail] = useState(false);
   const [sendingInvite, setSendingInvite] = useState(false);
   const [contactNotice, setContactNotice] = useState("");
@@ -51,7 +51,7 @@ export default function CoachStudentDetailPage() {
       }
       setStudent(studentData);
       setEmailDraft(studentData.email || "");
-      setPhoneDraft(studentData.phone || "");
+      setPhoneDraft(studentData.phone || "+33");
 
       // 2. Programmes attribués avec aperçu des exercices
       const { data: progData, error: progErr } = await supabase
