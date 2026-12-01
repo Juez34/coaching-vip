@@ -14,6 +14,7 @@ export default function ClientProgramHistoryPage() {
 
   const [loading, setLoading] = useState(true);
   const [programTitle, setProgramTitle] = useState("");
+  const [programExercises, setProgramExercises] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [openSessionId, setOpenSessionId] = useState(null);
 
@@ -30,12 +31,13 @@ export default function ClientProgramHistoryPage() {
 
       const { data: programData } = await supabase
         .from("programs")
-        .select("title")
+        .select("title, exercises(id, name, sets, reps, order_index)")
         .eq("id", programId)
         .maybeSingle();
 
       if (programData) {
         setProgramTitle(programData.title);
+        setProgramExercises(programData.exercises || []);
       }
 
       const { data: logsData, error: logsErr } = await supabase
@@ -208,12 +210,14 @@ export default function ClientProgramHistoryPage() {
                       <div className="space-y-3">
                         {performancesList.map((exo, idx) => {
                           const exoName = exo.name || `Exercice #${idx + 1}`;
+                          const sourceExercise = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === exoName);
+                          const supersetCount = sourceExercise?.order_index == null ? 0 : programExercises.filter((item) => item.order_index === sourceExercise.order_index).length;
                           const setsArr = Array.isArray(exo.sets) ? exo.sets : [];
 
                           return (
                             <div key={idx} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2">
                               <div className="flex justify-between items-center">
-                                <span className="font-bold text-white text-xs">{exoName}</span>
+                                <span><span className="font-bold text-white text-xs">{exoName}</span>{supersetCount > 1 && <span className="ml-2 rounded-full bg-amber-400/10 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-amber-300">Superset · {sourceExercise.sets} séries communes</span>}</span>
                                 {exo.comment && (
                                   <span className="text-[11px] text-amber-300 italic">
                                     "{exo.comment}"

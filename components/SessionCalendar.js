@@ -111,7 +111,7 @@ function SessionCard({ event, isCoach, onDuplicate }) {
       {exercises.length > 0 && (
         <div className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-400">
           <Dumbbell className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
-          <span className="line-clamp-2">{exercises.map((exercise) => `${exercise.name}${exercise.sets ? ` (${exercise.sets}×${exercise.reps || "…"})` : ""}`).join(" · ")}</span>
+          <span className="line-clamp-2">{exercises.map((exercise) => `${exercise.order_index != null && exercises.filter((candidate) => candidate.order_index === exercise.order_index).length > 1 ? "Superset · " : ""}${exercise.name}${exercise.sets ? ` (${exercise.sets}×${exercise.reps || "…"})` : ""}`).join(" · ")}</span>
         </div>
       )}
 

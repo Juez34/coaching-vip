@@ -247,6 +247,13 @@ export default function WorkoutSessionPage() {
     );
   }
 
+  const exerciseGroups = [];
+  exercises.forEach((exercise, index) => {
+    const previous = exerciseGroups[exerciseGroups.length - 1];
+    if (previous && exercise.order_index != null && previous.order_index === exercise.order_index) previous.items.push({ exercise, index });
+    else exerciseGroups.push({ order_index: exercise.order_index, items: [{ exercise, index }] });
+  });
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-2xl mx-auto pb-24">
       <Link href="/client" className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-4">
@@ -329,13 +336,7 @@ export default function WorkoutSessionPage() {
                   const isDone = completedSets[key];
                   const perf = actualPerformances[key] || {};
 
-                  const exerciseGroups = [];
-  exercises.forEach((exercise, index) => {
-    const previous = exerciseGroups[exerciseGroups.length - 1];
-    if (previous && exercise.order_index != null && previous.order_index === exercise.order_index) previous.items.push({ exercise, index });
-    else exerciseGroups.push({ order_index: exercise.order_index, items: [{ exercise, index }] });
-  });
-  return (
+                  return (
                     <div key={setIdx} className={`p-2.5 rounded-lg border transition-all ${isDone ? "bg-amber-400/10 border-amber-400/50" : "bg-slate-950 border-slate-800"}`}>
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-[11px] font-bold uppercase text-slate-400">Série {setIdx + 1}</span>
