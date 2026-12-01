@@ -2,10 +2,11 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Loader2, Users, ChevronRight, ShieldCheck, UserPlus, Search, Dumbbell 
+  Loader2, Users, ChevronRight, ShieldCheck, UserPlus, Search, Dumbbell, MessageCircle 
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { getWhatsAppUrl } from "../../lib/whatsapp";
 
 export default function CoachDashboardPage() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export default function CoachDashboardPage() {
       // 3. Récupération des élèves assignés au coach via la table student_coaches
       const [{ data: assignments, error: assignErr }, { data: offlineStudents, error: offlineErr }] = await Promise.all([
         supabase.from("student_coaches").select("student_id").eq("coach_id", user.id),
-        supabase.from("coach_clients").select("id, full_name, email, created_at").eq("coach_id", user.id).order("full_name", { ascending: true }),
+        supabase.from("coach_clients").select("id, full_name, email, phone, created_at").eq("coach_id", user.id).order("full_name", { ascending: true }),
       ]);
 
       if (assignErr) throw assignErr;
@@ -143,30 +144,33 @@ export default function CoachDashboardPage() {
           </div>
         ) : (
           <div className="vip-student-card-grid grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-            {filteredStudents.map((student) => (
-              <Link
+            {filteredStudents.map((student, cardIndex) => (
+              <div
                 key={student.id}
-                href={`/coach/students/${student.id}`}
-                className="vip-student-card group block rounded-2xl border border-white/15 p-4 shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:border-amber-300/45 sm:p-5"
+                style={{ "--vip-card-image-position": `${35 + (cardIndex % 4) * 10}%` }}
+                className="vip-student-card group rounded-2xl border border-white/15 p-4 shadow-lg shadow-black/20 transition-all hover:-translate-y-0.5 hover:border-amber-300/45 sm:p-5"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-300/20 bg-amber-400/10 text-sm font-black text-amber-300 transition group-hover:bg-amber-400/15">
-                      {student.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}
+                <Link href={`/coach/students/${student.id}`} className="block">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-300/20 bg-slate-950/55 text-sm font-black text-amber-300 transition group-hover:bg-slate-950/70">
+                        {student.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-bold text-white transition-colors group-hover:text-amber-300">
+                          {student.full_name || "Élève sans nom"}
+                        </h3>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-200/80">{student.email || "Pas d’adresse e-mail"}</p>
+                        {student.is_offline && <span className="mt-1 inline-block rounded-full border border-sky-300/30 bg-slate-950/55 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-200">Dossier coach</span>}
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-white transition-colors group-hover:text-amber-300">
-                        {student.full_name || "Élève sans nom"}
-                      </h3>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-400">{student.email || "Pas d’adresse e-mail"}</p>
-                      {student.is_offline && <span className="mt-1 inline-block rounded-full border border-sky-400/20 bg-sky-400/5 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-300">Dossier coach</span>}
-                    </div>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-slate-950/45 text-white/80 transition group-hover:border-amber-300/50 group-hover:text-amber-300" aria-hidden="true">
+                      <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    </span>
                   </div>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-950/50 text-slate-500 transition group-hover:border-amber-400/30 group-hover:text-amber-300" aria-hidden="true">
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </Link>
+                </Link>
+                {getWhatsAppUrl(student.phone) && <a href={getWhatsAppUrl(student.phone)} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/35 bg-slate-950/50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-400/15"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a>}
+              </div>
             ))}
           </div>
         )}

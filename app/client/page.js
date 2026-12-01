@@ -2,17 +2,19 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus, Download
+  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus, Download, MessageCircle
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SessionCalendar, { SessionViewToggle } from "../../components/SessionCalendar";
 import { getExerciseFormat, parseTabataDetails } from "../../lib/exerciseFormat";
+import { getWhatsAppUrl } from "../../lib/whatsapp";
 
 export default function ClientDashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState(null);
+  const [coaches, setCoaches] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [workoutLogs, setWorkoutLogs] = useState([]);
   const [sessionView, setSessionView] = useState("calendar");
@@ -37,6 +39,15 @@ export default function ClientDashboardPage() {
         .eq("id", user.id)
         .single();
       setUserProfile(profile);
+
+      const { data: coachLinks } = await supabase.from("student_coaches").select("coach_id").eq("student_id", user.id);
+      const coachIds = [...new Set((coachLinks || []).map((link) => link.coach_id).filter(Boolean))];
+      if (coachIds.length) {
+        const { data: coachProfiles } = await supabase.from("profiles").select("id, full_name, phone").in("id", coachIds);
+        setCoaches(coachProfiles || []);
+      } else {
+        setCoaches([]);
+      }
 
       const { data: progsData, error: progsErr } = await supabase
         .from("programs")
@@ -151,6 +162,14 @@ export default function ClientDashboardPage() {
           <User className="h-4 w-4" />
         </Link>
       </div>
+
+      {coaches.length > 0 && <section aria-label="Contacter mes coachs" className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-3 shadow-lg shadow-black/10">
+        <span className="mr-1 text-xs font-bold text-slate-300">Mes coachs</span>
+        {coaches.map((coach) => <div key={coach.id} className="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/60 px-3 py-2">
+          <span className="text-xs font-semibold text-white">{coach.full_name || "Coach"}</span>
+          {getWhatsAppUrl(coach.phone) && <a href={getWhatsAppUrl(coach.phone)} target="_blank" rel="noreferrer" aria-label={`Contacter ${coach.full_name || "le coach"} sur WhatsApp`} className="inline-flex items-center gap-1 rounded-lg bg-emerald-400/10 px-2 py-1 text-[10px] font-bold text-emerald-300 hover:bg-emerald-400/20"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a>}
+        </div>)}
+      </section>}
 
       {/* Section des Séances */}
       <div className="space-y-5">

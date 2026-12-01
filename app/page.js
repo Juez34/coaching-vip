@@ -66,9 +66,7 @@ export default function Home() {
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col justify-between p-6 max-w-5xl mx-auto">
       <header className="flex justify-between items-center py-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 bg-amber-400/10 border border-amber-400/20 rounded-xl flex items-center justify-center">
-            <Dumbbell className="w-5 h-5 text-amber-400" />
-          </div>
+          <img src="/logo.webp" alt="Coaching VIP" className="h-11 w-14 object-contain" />
           <span className="font-black text-lg text-white tracking-tight">COACHING VIP</span>
         </div>
         <Link
@@ -80,6 +78,7 @@ export default function Home() {
       </header>
 
       <main className="py-16 text-center max-w-2xl mx-auto space-y-6">
+        <img src="/logo.webp" alt="" aria-hidden="true" className="mx-auto mb-2 max-h-52 w-auto object-contain drop-shadow-[0_12px_40px_rgba(245,158,11,0.16)]" />
         <span className="text-xs font-extrabold tracking-widest text-amber-400 uppercase bg-amber-400/10 px-3 py-1 rounded-full border border-amber-400/20">
           PLATEFORME HAUT DE GAMME
         </span>
