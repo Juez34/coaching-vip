@@ -434,7 +434,7 @@ function NewProgramForm() {
                     {exerciseFormat === "wod" ? "Contenu du WOD" : exerciseFormat === "warmup" ? "Détails de l’échauffement" : "Répétitions / Durée"}
                   </label>
                   {isSpecial ? <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Décrivez le format et le contenu du WOD" : "Décrivez l’échauffement"} value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 resize-y" /> : <input type="text" placeholder="Ex: 10-12 ou 45s" value={exo.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />}
-                </div>
+                </div>}
 
                 {!isSpecial && <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">

@@ -315,7 +315,7 @@ export default function ClientCreateWorkoutPage() {
                     }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />}
-                </div>
+                </div>}
                 {!isSpecial && <div>
                   <label className="block text-[9px] uppercase text-slate-400 mb-1">Charge cible</label>
                   <input
