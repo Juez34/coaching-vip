@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, Suspense } from "react";
 import { supabase } from "../../../lib/supabase";
+import MovementPicker from "../../../components/MovementPicker";
 import { 
   ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare 
 } from "lucide-react";
@@ -31,7 +32,6 @@ function NewProgramForm() {
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [movementHistory, setMovementHistory] = useState({});
   const [trackedMovements, setTrackedMovements] = useState([]);
-  const [activeMovementIndex, setActiveMovementIndex] = useState(null);
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
@@ -395,18 +395,15 @@ function NewProgramForm() {
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                     Nom de l&apos;exercice
                   </label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Développé couché"
+                  <MovementPicker
                     value={exo.name}
-                    onChange={(e) => handleExerciseChange(index, "name", e.target.value)}
-                    onFocus={() => setActiveMovementIndex(index)}
-                    onBlur={() => setTimeout(() => setActiveMovementIndex((current) => current === index ? null : current), 140)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                    movements={trackedMovements}
+                    placeholder="Ex: Développé couché"
+                    onChange={(value) => handleExerciseChange(index, "name", value)}
                     required
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                   />
                   <p className="mt-1 text-[10px] text-slate-500">Le suivi reprend uniquement les mouvements du catalogue coach.</p>
-                  {activeMovementIndex === index && exo.name.trim() && trackedMovements.some((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(exo.name)) && normalizeMovementName(movement) !== normalizeMovementName(exo.name)) && <div className="mt-1 rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-xl">{trackedMovements.filter((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(exo.name)) && normalizeMovementName(movement) !== normalizeMovementName(exo.name)).slice(0, 6).map((movement) => <button key={movement} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { handleExerciseChange(index, "name", movement); setActiveMovementIndex(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-amber-400/10 hover:text-amber-300">{movement}</button>)}</div>}
                   {previousMovement && <div className="mt-2 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3 text-[10px] text-slate-300">
                     <p className="font-bold uppercase tracking-wide text-sky-300">Historique · {previousMovement.name}</p>
                     {previousMovement.maxWeight !== null && <p className="mt-1">Charge max saisie : <strong className="text-white">{previousMovement.maxWeight} kg</strong></p>}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 import DatePickerField from "../../../../../components/DatePickerField";
+import MovementPicker from "../../../../../components/MovementPicker";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../../../lib/exerciseFormat";
 
@@ -23,7 +24,6 @@ function EditProgramForm() {
   const [students, setStudents] = useState([]);
   const [studentRecords, setStudentRecords] = useState({});
   const [trackedMovements, setTrackedMovements] = useState([]);
-  const [activeMovementIndex, setActiveMovementIndex] = useState(null);
   const [exercises, setExercises] = useState([]);
 
   async function fetchProgramData() {
@@ -362,19 +362,14 @@ function EditProgramForm() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-1">
-                      <input
-                        type="text"
-                        placeholder="Nom de l'exercice"
+                      <MovementPicker
                         value={ex.name}
-                        onChange={(e) =>
-                          handleExerciseChange(index, "name", e.target.value)
-                        }
-                        onFocus={() => setActiveMovementIndex(index)}
-                        onBlur={() => setTimeout(() => setActiveMovementIndex((current) => current === index ? null : current), 140)}
+                        movements={trackedMovements}
+                        placeholder="Nom de l'exercice"
+                        onChange={(value) => handleExerciseChange(index, "name", value)}
                         required
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
+                        className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600"
                       />
-                          {activeMovementIndex === index && ex.name.trim() && trackedMovements.filter((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(ex.name)) && normalizeMovementName(movement) !== normalizeMovementName(ex.name)).slice(0, 6).length > 0 && <div className="mt-1 rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-xl">{trackedMovements.filter((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(ex.name)) && normalizeMovementName(movement) !== normalizeMovementName(ex.name)).slice(0, 6).map((movement) => <button key={movement} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { handleExerciseChange(index, "name", movement); setActiveMovementIndex(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-amber-400/10 hover:text-amber-300">{movement}</button>)}</div>}
                     </div>
                     {!isSpecial && <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Poids cible (kg) - Optionnel</label>
