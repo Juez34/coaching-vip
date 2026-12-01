@@ -178,7 +178,7 @@ export default function CoachStudentDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
+    <div className="vip-dashboard min-h-screen bg-transparent text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
       {/* Bouton Retour */}
       <Link
         href="/coach"
@@ -189,7 +189,7 @@ export default function CoachStudentDetailPage() {
       </Link>
 
       {/* En-tête Profil Élève */}
-      <div className="mb-7 flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 sm:flex-row sm:items-center sm:p-8">
+      <div className="mb-7 flex flex-col items-start justify-between gap-4 vip-hero rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 sm:flex-row sm:items-center sm:p-8">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 font-black text-xl">
             {student?.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}

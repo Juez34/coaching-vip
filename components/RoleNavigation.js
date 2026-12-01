@@ -82,7 +82,7 @@ export default function RoleNavigation({ role = "student" }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+    <header className="vip-nav sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link href={role === "admin" ? "/admin" : role === "coach" ? "/coach" : "/client"} className="min-w-0">
           <span className="block truncate text-sm font-black tracking-wide text-white">COACHING <span className="text-amber-400">VIP</span></span>
