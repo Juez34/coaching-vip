@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download, Dumbbell } from "lucide-react";
 import { getMonthGrid, localDateKey } from "../lib/sessionCalendar";
+import { getExerciseFormat, parseTabataDetails } from "../lib/exerciseFormat";
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const CALENDAR_MODES = [
@@ -97,6 +98,8 @@ function SessionCard({ event, isCoach, onDuplicate }) {
   const completed = event.kind === "completed";
   const reviewStatus = eventReviewStatus(event);
   const exercises = event.exercises || [];
+  const exerciseGroups = [];
+  exercises.forEach((exercise) => { const last = exerciseGroups[exerciseGroups.length - 1]; if (last && exercise.order_index != null && last.order_index === exercise.order_index) last.items.push(exercise); else exerciseGroups.push({ order_index: exercise.order_index, items: [exercise] }); });
   return (
     <div className={`min-w-0 rounded-xl border p-3 transition-colors ${reviewStatus.color === "rose" ? "border-rose-400/25 bg-slate-900 hover:border-rose-300/60" : reviewStatus.color === "emerald" ? "border-emerald-400/20 bg-slate-900 hover:border-emerald-300/60" : "border-amber-400/20 bg-slate-900 hover:border-amber-400/50"}`}>
       <Link href={event.href} className="block">
@@ -109,9 +112,13 @@ function SessionCard({ event, isCoach, onDuplicate }) {
       </div>
 
       {exercises.length > 0 && (
-        <div className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-400">
-          <Dumbbell className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
-          <span className="line-clamp-2">{exercises.map((exercise) => `${exercise.order_index != null && exercises.filter((candidate) => candidate.order_index === exercise.order_index).length > 1 ? "Superset · " : ""}${exercise.name}${exercise.sets ? ` (${exercise.sets}×${exercise.reps || "…"})` : ""}`).join(" · ")}</span>
+        <div className="mt-3 space-y-2">
+          {exerciseGroups.map((group, groupIndex) => <div key={group.order_index ?? groupIndex} className={group.items.length > 1 ? "rounded-xl border border-violet-400/40 bg-violet-500/5 p-2" : ""}>
+            {group.items.length > 1 && <p className="mb-1.5 text-[9px] font-black uppercase tracking-widest text-violet-300">Superset · {group.items[0].sets} séries communes</p>}
+            <div className={group.items.length > 1 ? "grid grid-cols-2 gap-1.5" : "grid grid-cols-1 gap-1.5"}>
+              {group.items.map((exercise) => { const format = getExerciseFormat(exercise.name); const color = format === "warmup" ? "border-cyan-400/30 bg-cyan-500/10 text-cyan-100" : format === "wod" ? "border-orange-400/30 bg-orange-500/10 text-orange-100" : format === "tabata" ? "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-100" : group.items.length > 1 ? "border-violet-300/20 bg-slate-950/60 text-white" : "border-slate-800 bg-slate-950/60 text-slate-200"; return <div key={exercise.id || exercise.name} className={"rounded-lg border px-2 py-1.5 text-[10px] " + color}><span className="font-bold">{format === "warmup" ? "Échauffement · " : format === "wod" ? "WOD · " : format === "tabata" ? "Tabata · " : ""}{exercise.name}</span>{format === "standard" && exercise.sets && <span className="ml-1 opacity-70">{exercise.sets}×{exercise.reps || "…"}</span>}{format === "tabata" && <span className="ml-1 opacity-80">{parseTabataDetails(exercise.reps).work}s/{parseTabataDetails(exercise.reps).rest}s · {exercise.sets} tours</span>}</div>; })}
+            </div>
+          </div>)}
         </div>
       )}
 

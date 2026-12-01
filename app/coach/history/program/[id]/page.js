@@ -6,6 +6,7 @@ import {
   ChevronDown, ChevronUp, CheckCircle2, AlertCircle, MessageSquare, Check 
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
+import { getExerciseFormat, parseTabataDetails } from "../../../../../lib/exerciseFormat";
 
 export default function CoachProgramHistoryPage() {
   const params = useParams();
@@ -15,6 +16,7 @@ export default function CoachProgramHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [programTitle, setProgramTitle] = useState("");
+  const [programExercises, setProgramExercises] = useState([]);
   const [studentName, setStudentName] = useState("");
   const [sessions, setSessions] = useState([]);
   const [openSessionId, setOpenSessionId] = useState(null);
@@ -31,12 +33,13 @@ export default function CoachProgramHistoryPage() {
 
       const { data: programData } = await supabase
         .from("programs")
-        .select("title, profiles!programs_student_id_fkey(full_name)")
+        .select("title, exercises(id, name, order_index, sets, reps), profiles!programs_student_id_fkey(full_name)")
         .eq("id", programId)
         .maybeSingle();
 
       if (programData) {
         setProgramTitle(programData.title);
+        setProgramExercises(programData.exercises || []);
         setStudentName(programData.profiles?.full_name || "Élève");
       }
 
@@ -152,6 +155,8 @@ export default function CoachProgramHistoryPage() {
             }
 
             let performancesList = Array.isArray(rawPerf) ? rawPerf : [];
+            const detailGroups = [];
+            performancesList.forEach((exo, idx) => { const source = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === (exo.name || `Exercice #${idx + 1}`)); const paired = source?.order_index != null && programExercises.filter((item) => item.order_index === source.order_index).length > 1; const key = paired ? `superset-${source.order_index}` : `exercise-${idx}`; let group = detailGroups.find((item) => item.key === key); if (!group) { group = { key, paired, items: [] }; detailGroups.push(group); } group.items.push({ exo, idx }); });
 
             return (
               <div
@@ -239,14 +244,17 @@ export default function CoachProgramHistoryPage() {
 
                     {performancesList.length > 0 ? (
                       <div className="space-y-3">
-                        {performancesList.map((exo, idx) => {
+                        {detailGroups.map((group) => <div key={group.key} className={group.paired ? "rounded-2xl border-2 border-violet-400/40 bg-violet-500/5 p-2" : ""}><div className={group.paired ? "grid grid-cols-2 gap-2" : "space-y-3"}>{group.items.map(({ exo, idx }) => {
                           const exoName = exo.name || `Exercice #${idx + 1}`;
+                          const sourceExercise = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === exoName);
+                          const format = getExerciseFormat(exoName);
+                          const tabata = parseTabataDetails(sourceExercise?.reps);
                           const setsArr = Array.isArray(exo.sets) ? exo.sets : [];
 
                           return (
-                            <div key={idx} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                            <div key={idx} className={`rounded-xl border p-3.5 space-y-2 ${group.paired ? "border-violet-300/40 bg-violet-950/20" : format === "warmup" ? "border-cyan-400/40 bg-cyan-950/30" : format === "wod" ? "border-orange-400/40 bg-orange-950/30" : format === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-950/30" : "border-slate-800 bg-slate-900"}` }>
                               <div className="flex justify-between items-center">
-                                <span className="font-bold text-white text-xs">{exoName}</span>
+                                <span className="font-bold text-white text-xs">{exoName}</span>{format !== "standard" && <span className="ml-2 text-[9px] font-black uppercase text-slate-300">{format === "warmup" ? "Échauffement" : format === "wod" ? "WOD" : "Tabata"}</span>}
                                 {exo.comment && (
                                   <span className="text-[11px] text-amber-300 italic">
                                     "{exo.comment}"
@@ -254,7 +262,7 @@ export default function CoachProgramHistoryPage() {
                                 )}
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                              {format === "tabata" && <p className="rounded-lg bg-fuchsia-400/10 p-2 text-[10px] text-fuchsia-100">{tabata.work}s travail · {tabata.rest}s repos · {sourceExercise?.sets} tours · {tabata.description}</p>}{(format === "wod" || format === "warmup") && sourceExercise?.reps && <p className="whitespace-pre-wrap rounded-lg bg-white/5 p-2 text-[10px] text-slate-200">{sourceExercise.reps}</p>}<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                                 {setsArr.map((set, setIdx) => (
                                   <div
                                     key={setIdx}
@@ -274,7 +282,7 @@ export default function CoachProgramHistoryPage() {
                               </div>
                             </div>
                           );
-                        })}
+                        })}</div></div>)}
                       </div>
                     ) : (
                       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center text-xs text-slate-400">

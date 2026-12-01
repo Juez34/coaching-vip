@@ -7,6 +7,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SessionCalendar, { SessionViewToggle } from "../../components/SessionCalendar";
+import { getExerciseFormat, parseTabataDetails } from "../../lib/exerciseFormat";
 
 export default function ClientDashboardPage() {
   const router = useRouter();
@@ -115,9 +116,9 @@ export default function ClientDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-4xl mx-auto pb-24">
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
       {/* En-tête Profil Client avec bouton d'accès au Profil */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl mb-8 flex items-center justify-between">
+      <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 mb-7 flex items-center justify-between sm:p-8">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
             Espace Élève
@@ -141,9 +142,15 @@ export default function ClientDashboardPage() {
         </Link>
       </div>
 
+      <section className="mb-7 grid grid-cols-3 gap-2 sm:gap-3" aria-label="Résumé de votre entraînement">
+        <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-3 sm:p-4"><p className="text-[9px] font-bold uppercase tracking-wide text-amber-200/70">À venir</p><p className="mt-1 text-xl font-black text-white">{programs.filter((program) => !workoutLogs.some((log) => log.program_id === program.id)).length}</p></div>
+        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-3 sm:p-4"><p className="text-[9px] font-bold uppercase tracking-wide text-emerald-200/70">Réalisées</p><p className="mt-1 text-xl font-black text-white">{workoutLogs.length}</p></div>
+        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/70 p-3 sm:p-4"><p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Exercices</p><p className="mt-1 text-xl font-black text-white">{programs.reduce((sum, program) => sum + (program.exercises?.length || 0), 0)}</p></div>
+      </section>
+
       {/* Section des Séances */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-3 sm:p-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <Dumbbell className="w-4 h-4 text-amber-400" />
             <span>Vos séances d'entraînement ({programs.length})</span>
@@ -173,7 +180,7 @@ export default function ClientDashboardPage() {
                 : `/client/workout/${prog.id}`;
 
               return (
-                <div key={prog.id} className="block bg-slate-900 border border-slate-800 hover:border-amber-400/50 rounded-2xl p-5 shadow-md transition-all group space-y-3">
+                <div key={prog.id} className="block rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-5 shadow-lg shadow-black/10 transition-all group space-y-3 hover:-translate-y-0.5 hover:border-amber-400/40 hover:shadow-amber-400/5">
                 <Link href={targetUrl} className="block space-y-3">
                   <div className="flex justify-between items-start gap-3">
                     <div>
@@ -211,12 +218,10 @@ export default function ClientDashboardPage() {
                         {exercisesList.map((exo) => (
                           <span
                             key={exo.id}
-                            className="text-[11px] bg-slate-900 border border-slate-800 text-slate-300 px-2.5 py-1 rounded-lg"
+                            className={`text-[11px] border px-2.5 py-1 rounded-lg ${getExerciseFormat(exo.name) === "warmup" ? "border-cyan-400/30 bg-cyan-500/10 text-cyan-100" : getExerciseFormat(exo.name) === "wod" ? "border-orange-400/30 bg-orange-500/10 text-orange-100" : getExerciseFormat(exo.name) === "tabata" ? "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-100" : exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-slate-800 bg-slate-900 text-slate-300"}`}
                           >
-                            <strong className="text-white">{exo.name}</strong> {exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 && <span className="rounded bg-amber-400/10 px-1 text-[9px] font-black text-amber-300">Superset</span>} 
-                            {exo.sets && exo.reps && (
-                              <span className="text-slate-500 ml-1">({exo.sets}x{exo.reps})</span>
-                            )}
+                            <strong className="text-white">{exo.name}</strong>{["warmup","wod","tabata"].includes(getExerciseFormat(exo.name)) && <span className="ml-1 font-black uppercase">{getExerciseFormat(exo.name) === "warmup" ? "Échauffement" : getExerciseFormat(exo.name) === "wod" ? "WOD" : "Tabata"}</span>} {exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 && <span className="rounded bg-amber-400/10 px-1 text-[9px] font-black text-amber-300">Superset</span>} 
+                            {getExerciseFormat(exo.name) === "tabata" ? <span className="ml-1 text-slate-400">({parseTabataDetails(exo.reps).work}s/{parseTabataDetails(exo.reps).rest}s · {exo.sets} tours)</span> : exo.sets && exo.reps && <span className="text-slate-500 ml-1">({exo.sets}x{exo.reps})</span>}
                           </span>
                         ))}
                       </div>

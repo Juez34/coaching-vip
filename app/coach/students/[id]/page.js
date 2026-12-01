@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabase";
+import { getExerciseFormat, parseTabataDetails } from "../../../../lib/exerciseFormat";
 import { 
   ArrowLeft, Loader2, Dumbbell, Plus, Trash2, Pencil, Copy, Download, TrendingUp,
   CheckCircle2, Clock, AlertCircle, ChevronRight, Mail, Send, Save 
@@ -51,7 +52,7 @@ export default function CoachStudentDetailPage() {
       // 2. Programmes attribués avec aperçu des exercices
       const { data: progData, error: progErr } = await supabase
         .from("programs")
-        .select("*, exercises(id, name, sets, reps)")
+        .select("*, exercises(id, name, sets, reps, order_index)")
         .or(`student_id.eq.${studentData.linked_user_id || studentId},user_id.eq.${studentData.linked_user_id || studentId},coach_client_id.eq.${studentId}`)
         .order("created_at", { ascending: false });
 
@@ -177,7 +178,7 @@ export default function CoachStudentDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-4xl mx-auto pb-24">
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
       {/* Bouton Retour */}
       <Link
         href="/coach"
@@ -188,7 +189,7 @@ export default function CoachStudentDetailPage() {
       </Link>
 
       {/* En-tête Profil Élève */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mb-7 flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 sm:flex-row sm:items-center sm:p-8">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 font-black text-xl">
             {student?.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}
@@ -326,12 +327,10 @@ export default function CoachStudentDetailPage() {
                         {exercisesList.map((exo) => (
                           <span
                             key={exo.id}
-                            className="text-[11px] bg-slate-900 border border-slate-800 text-slate-300 px-2.5 py-1 rounded-lg"
+                            className={`text-[11px] border px-2.5 py-1 rounded-lg ${exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-slate-800 bg-slate-900 text-slate-300"}`}
                           >
-                            <strong className="text-white">{exo.name}</strong> 
-                            {exo.sets && exo.reps && (
-                              <span className="text-slate-500 ml-1">({exo.sets}x{exo.reps})</span>
-                            )}
+                            <strong className="text-white">{exo.name}</strong> {exercisesList.filter((item) => item.order_index === exo.order_index).length > 1 && <span className="ml-1 rounded bg-violet-400/15 px-1.5 py-0.5 text-[9px] font-black text-violet-200">Superset</span>} 
+                            {getExerciseFormat(exo.name) === "tabata" ? <span className="ml-1 text-fuchsia-200">({parseTabataDetails(exo.reps).work}s/{parseTabataDetails(exo.reps).rest}s · {exo.sets} tours)</span> : exo.sets && exo.reps && <span className="text-slate-500 ml-1">({exo.sets}x{exo.reps})</span>}
                           </span>
                         ))}
                       </div>

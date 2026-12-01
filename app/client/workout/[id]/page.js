@@ -4,7 +4,7 @@ import { supabase } from "../../../../lib/supabase";
 import { Check, ArrowLeft, Timer, Play, Loader2, ChevronRight, MessageSquare, Dumbbell } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { getExerciseFormat, isOpenFormatExercise } from "../../../../lib/exerciseFormat";
+import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails } from "../../../../lib/exerciseFormat";
 
 export default function WorkoutSessionPage() {
   // Récupération de l'ID du programme depuis l'URL dynamique
@@ -308,21 +308,26 @@ export default function WorkoutSessionPage() {
           <span>Aperçu des exercices ({exercises.length})</span>
         </h2>
 
-        {exerciseGroups.map((group, groupIndex) => <section key={group.order_index ?? groupIndex} className="space-y-2">{group.items.length > 1 && <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-amber-300">Superset · {group.items[0].exercise.sets} séries · enchaîner les exercices</div>}<div className={group.items.length > 1 ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : "space-y-2"}>{group.items.map(({ exercise: ex, index: idx }) => {
+        {exerciseGroups.map((group, groupIndex) => <section key={group.order_index ?? groupIndex} className={group.items.length > 1 ? "rounded-2xl border-2 border-violet-400/50 bg-violet-500/10 p-2.5 sm:p-4" : "space-y-2"}>{group.items.length > 1 && <div className="mb-2 flex items-center justify-between rounded-xl bg-violet-400/15 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-violet-200"><span>Superset · enchaîner ces exercices</span><span>{group.items[0].exercise.sets} séries communes</span></div>}<div className={group.items.length > 1 ? "grid grid-cols-2 gap-2 sm:gap-3" : "space-y-2"}>{group.items.map(({ exercise: ex, index: idx }) => {
           const exerciseFormat = getExerciseFormat(ex.name);
           const isSpecial = exerciseFormat !== "standard";
+          const tabata = parseTabataDetails(ex.reps);
+          const inSuperset = group.items.length > 1;
+          const color = inSuperset ? "border-violet-300/30 bg-slate-950/90" : exerciseFormat === "warmup" ? "border-cyan-400/50 bg-cyan-950/40" : exerciseFormat === "wod" ? "border-orange-400/50 bg-orange-950/40" : exerciseFormat === "tabata" ? "border-fuchsia-400/50 bg-fuchsia-950/40" : "border-slate-800 bg-slate-900";
           return (
-          <div key={ex.id} className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2 shadow-sm">
+          <div key={ex.id} className={`rounded-xl border p-2.5 sm:p-3.5 space-y-2 shadow-sm ${color}`}>
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black text-amber-400">{idx + 1}.</span>
                 <h3 className="font-bold text-sm text-white">{ex.name}</h3>
               </div>
               <span className="text-[11px] font-medium text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 whitespace-pre-wrap">
-                {isSpecial ? ex.reps : `${ex.sets} séries • ${ex.reps} reps ${ex.target_weight ? `• ${ex.target_weight} kg` : ""}`}
+                {exerciseFormat === "tabata" ? `${tabata.work}s travail · ${tabata.rest}s repos · ${ex.sets} tours` : isSpecial ? (exerciseFormat === "wod" ? "WOD" : "Échauffement") : `${ex.sets} séries • ${ex.reps} reps ${ex.target_weight ? `• ${ex.target_weight} kg` : ""}`}
               </span>
             </div>
 
+            {exerciseFormat === "tabata" && tabata.description && <p className="whitespace-pre-wrap rounded-lg bg-fuchsia-400/10 p-2 text-[11px] leading-relaxed text-fuchsia-100">{tabata.description}</p>}
+            {isSpecial && exerciseFormat !== "tabata" && ex.reps && <p className={`whitespace-pre-wrap rounded-lg px-2.5 py-1.5 text-[11px] ${exerciseFormat === "wod" ? "bg-orange-400/10 text-orange-100" : "bg-cyan-400/10 text-cyan-100"}`}>{ex.reps}</p>}
             {ex.coach_comment && (
               <p className="whitespace-pre-wrap text-[11px] text-amber-300/90 bg-amber-400/10 px-2.5 py-1.5 rounded-lg border border-amber-400/20 italic">
                 💡 {ex.coach_comment}
@@ -339,7 +344,7 @@ export default function WorkoutSessionPage() {
                   return (
                     <div key={setIdx} className={`p-2.5 rounded-lg border transition-all ${isDone ? "bg-amber-400/10 border-amber-400/50" : "bg-slate-950 border-slate-800"}`}>
                       <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[11px] font-bold uppercase text-slate-400">Série {setIdx + 1}</span>
+                        <span className="text-[11px] font-bold uppercase text-slate-400">{exerciseFormat === "tabata" ? `Tour ${setIdx + 1}` : `Série ${setIdx + 1}`}</span>
                         <button
                           type="button"
                           onClick={() => toggleSetCheck(ex.id, setIdx)}
@@ -357,7 +362,7 @@ export default function WorkoutSessionPage() {
                             value={perf.reps}
                             onChange={(e) => handlePerfChange(ex.id, setIdx, "reps", e.target.value)}
                             className="w-full bg-slate-900 border border-slate-800 rounded-md py-1 px-2 text-xs text-white focus:outline-none focus:border-amber-400"
-                            placeholder={`Reps (${ex.reps})`}
+                            placeholder={exerciseFormat === "tabata" ? "Résultat du tour" : `Reps (${ex.reps})`}
                           />}
                         </div>
                         {!isSpecial && <div>

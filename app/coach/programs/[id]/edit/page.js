@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 import DatePickerField from "../../../../../components/DatePickerField";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
-import { getExerciseFormat, isOpenFormatExercise } from "../../../../../lib/exerciseFormat";
+import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../../../lib/exerciseFormat";
 
 function EditProgramForm() {
   const { id: programId } = useParams();
@@ -199,11 +199,12 @@ function EditProgramForm() {
             if (!orderByGroup.has(ex.superset_group)) orderByGroup.set(ex.superset_group, nextOrderIndex++);
             order_index = orderByGroup.get(ex.superset_group);
           } else order_index = nextOrderIndex++;
-          const isSpecial = isOpenFormatExercise(ex.name);
+          const exerciseFormat = getExerciseFormat(ex.name);
+          const isSpecial = exerciseFormat !== "standard";
           return {
           program_id: programId,
           name: ex.name.trim(),
-          sets: isSpecial ? "1" : (ex.superset_group ? setCountByGroup.get(ex.superset_group) : ex.sets) ? String(ex.superset_group ? setCountByGroup.get(ex.superset_group) : ex.sets) : "3",
+          sets: exerciseFormat === "tabata" ? String(ex.sets || "8") : isSpecial ? "1" : (ex.superset_group ? setCountByGroup.get(ex.superset_group) : ex.sets) ? String(ex.superset_group ? setCountByGroup.get(ex.superset_group) : ex.sets) : "3",
           reps: ex.reps ? String(ex.reps) : "10",
           target_weight: isSpecial ? null : ex.target_weight ? String(ex.target_weight) : null,
           coach_comment: ex.coach_comment?.trim() || null,
@@ -335,10 +336,11 @@ function EditProgramForm() {
               {exercises.map((ex, index) => {
                 const exerciseFormat = getExerciseFormat(ex.name);
                 const isSpecial = exerciseFormat !== "standard";
+                const isTabata = exerciseFormat === "tabata";
                 return (
                 <div
                   key={index}
-                  className={`bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 relative ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
+                  className={`p-4 rounded-xl border space-y-3 relative ${ex.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-slate-800 bg-slate-950"} ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-[11px] font-bold uppercase text-slate-500">{ex.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>
@@ -386,7 +388,7 @@ function EditProgramForm() {
                       <textarea rows={3} placeholder="Ex: Tempo 3-0-1, bien contrôler la descente." value={ex.coach_comment || ""} onChange={(e) => handleExerciseChange(index, "coach_comment", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
                     </div>
                     <div>
-                      {!isSpecial && <input
+                      {isTabata ? <label className="block text-[9px] font-bold uppercase text-fuchsia-200">Nombre de tours<input type="number" min="1" value={ex.sets} onChange={(e) => handleExerciseChange(index, "sets", e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white" /></label> : !isSpecial && <input
                         type="number"
                         placeholder="Séries"
                         min="1"
@@ -399,7 +401,7 @@ function EditProgramForm() {
                       />}
                     </div>
                     <div className={isSpecial ? "sm:col-span-3" : ""}>
-                      {isSpecial ? <>
+                      {isTabata ? <div className="space-y-2 rounded-xl border border-fuchsia-300/20 bg-fuchsia-950/20 p-3"><p className="text-[9px] font-black uppercase tracking-wide text-fuchsia-200">Paramètres Tabata</p><div className="grid grid-cols-2 gap-2"><label className="text-[9px] uppercase text-slate-400">Travail (sec)<input type="number" min="1" value={parseTabataDetails(ex.reps).work} onChange={(e) => handleExerciseChange(index, "reps", serializeTabataDetails({...parseTabataDetails(ex.reps), work:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white" /></label><label className="text-[9px] uppercase text-slate-400">Repos (sec)<input type="number" min="0" value={parseTabataDetails(ex.reps).rest} onChange={(e) => handleExerciseChange(index, "reps", serializeTabataDetails({...parseTabataDetails(ex.reps), rest:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white" /></label></div><label className="block text-[9px] uppercase text-slate-400">Description<textarea rows={2} value={parseTabataDetails(ex.reps).description} onChange={(e) => handleExerciseChange(index, "reps", serializeTabataDetails({...parseTabataDetails(ex.reps), description:e.target.value}))} placeholder="Décrire les exercices à réaliser" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white" /></label></div> : isSpecial ? <>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">{exerciseFormat === "wod" ? "Contenu du WOD" : "Détails de l’échauffement"}</label>
                         <textarea rows={3} placeholder={exerciseFormat === "wod" ? "Contenu du WOD" : "Décrivez l’échauffement"} value={ex.reps} onChange={(e) => handleExerciseChange(index, "reps", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
                       </> : <input

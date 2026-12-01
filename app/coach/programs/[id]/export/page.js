@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download, Dumbbell, Loader2, Printer } from "lucide-react";
 import { supabase } from "../../../../../lib/supabase";
-import { getExerciseFormat } from "../../../../../lib/exerciseFormat";
+import { getExerciseFormat, parseTabataDetails } from "../../../../../lib/exerciseFormat";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 
 function slug(value) {
@@ -126,10 +126,11 @@ export default function ExportWorkoutPage() {
               {group.items.map((exercise) => {
                 const format = getExerciseFormat(exercise.name);
                 const isSpecial = format !== "standard";
-                return <section key={exercise.id} className="pdf-card rounded-xl border border-slate-200 p-4">
+                const tabata = parseTabataDetails(exercise.reps);
+                return <section key={exercise.id} className={`pdf-card rounded-xl border-2 p-4 ${group.isSuperset ? "border-violet-300 bg-violet-50" : format === "warmup" ? "border-cyan-300 bg-cyan-50" : format === "wod" ? "border-orange-300 bg-orange-50" : format === "tabata" ? "border-fuchsia-300 bg-fuchsia-50" : "border-slate-200 bg-white"}`}>
                   <h2 className="text-sm font-black text-slate-950">{exercise.name}</h2>
-                  <p className="mt-2 text-xs font-semibold text-slate-600">{isSpecial ? (format === "wod" ? "WOD" : "Échauffement") : `${exercise.sets || "—"} séries · ${exercise.reps || "—"} répétitions${exercise.target_weight ? ` · ${exercise.target_weight} kg` : ""}`}</p>
-                  {isSpecial && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{exercise.reps}</p>}
+                  <p className="mt-2 text-xs font-semibold text-slate-600">{format === "tabata" ? `${tabata.work}s travail · ${tabata.rest}s repos · ${exercise.sets} tours` : isSpecial ? (format === "wod" ? "WOD" : "Échauffement") : `${exercise.sets || "—"} séries · ${exercise.reps || "—"} répétitions${exercise.target_weight ? ` · ${exercise.target_weight} kg` : ""}`}</p>
+                  {format === "tabata" && tabata.description ? <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{tabata.description}</p> : isSpecial && format !== "tabata" && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{exercise.reps}</p>}
                   {exercise.coach_comment && <div className="mt-3 whitespace-pre-wrap border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-600">{exercise.coach_comment}</div>}
                   {workoutLog && (() => {
                     const performance = performances.find((item) => String(item.exercise_id) === String(exercise.id) || String(item.name || "").toLowerCase() === String(exercise.name || "").toLowerCase());
