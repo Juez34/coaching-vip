@@ -23,6 +23,7 @@ function EditProgramForm() {
   const [students, setStudents] = useState([]);
   const [studentRecords, setStudentRecords] = useState({});
   const [trackedMovements, setTrackedMovements] = useState([]);
+  const [activeMovementIndex, setActiveMovementIndex] = useState(null);
   const [exercises, setExercises] = useState([]);
 
   async function fetchProgramData() {
@@ -140,7 +141,12 @@ function EditProgramForm() {
 
   const handleExerciseChange = (index, field, value) => {
     const updated = [...exercises];
-    updated[index][field] = value;
+    const group = updated[index]?.superset_group;
+    if (field === "sets" && group) {
+      updated.forEach((exercise) => { if (exercise.superset_group === group) exercise.sets = value; });
+    } else {
+      updated[index][field] = value;
+    }
     setExercises(updated);
   };
 
@@ -185,6 +191,8 @@ function EditProgramForm() {
       if (validExercises.length > 0) {
         let nextOrderIndex = 0;
         const orderByGroup = new Map();
+        const setCountByGroup = new Map();
+        validExercises.forEach((ex) => { if (ex.superset_group && !setCountByGroup.has(ex.superset_group)) setCountByGroup.set(ex.superset_group, ex.sets); });
         const exercisesToInsert = validExercises.map((ex, idx) => {
           let order_index;
           if (ex.superset_group) {
@@ -195,7 +203,7 @@ function EditProgramForm() {
           return {
           program_id: programId,
           name: ex.name.trim(),
-          sets: isSpecial ? "1" : ex.sets ? String(ex.sets) : "3",
+          sets: isSpecial ? "1" : (ex.superset_group ? setCountByGroup.get(ex.superset_group) : ex.sets) ? String(ex.superset_group ? setCountByGroup.get(ex.superset_group) : ex.sets) : "3",
           reps: ex.reps ? String(ex.reps) : "10",
           target_weight: isSpecial ? null : ex.target_weight ? String(ex.target_weight) : null,
           coach_comment: ex.coach_comment?.trim() || null,
@@ -359,11 +367,14 @@ function EditProgramForm() {
                         onChange={(e) =>
                           handleExerciseChange(index, "name", e.target.value)
                         }
-                        required
+                        onFocus={() => setActiveMovementIndex(index)}
+                        onBlur={() => setTimeout(() => setActiveMovementIndex((current) => current === index ? null : current), 140)}
                         list="coach-tracked-movements-edit"
+                        required
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
                       />
                       <datalist id="coach-tracked-movements-edit">{trackedMovements.map((movement) => <option key={movement} value={movement} />)}</datalist>
+                      {activeMovementIndex === index && ex.name.trim() && trackedMovements.filter((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(ex.name)) && normalizeMovementName(movement) !== normalizeMovementName(ex.name)).slice(0, 6).length > 0 && <div className="mt-1 rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-xl">{trackedMovements.filter((movement) => normalizeMovementName(movement).startsWith(normalizeMovementName(ex.name)) && normalizeMovementName(movement) !== normalizeMovementName(ex.name)).slice(0, 6).map((movement) => <button key={movement} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { handleExerciseChange(index, "name", movement); setActiveMovementIndex(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-amber-400/10 hover:text-amber-300">{movement}</button>)}</div>}
                     </div>
                     {!isSpecial && <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Poids cible (kg) - Optionnel</label>

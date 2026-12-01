@@ -4,7 +4,7 @@ import { supabase } from "../../../lib/supabase";
 import { Plus, ArrowLeft, ArrowUp, ArrowDown, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import DatePickerField from "../../../components/DatePickerField";
-import { localDateKey } from "../../../lib/sessionCalendar";
+import { localDateKey, localDateInputValue } from "../../../lib/sessionCalendar";
 import { getExerciseFormat, isOpenFormatExercise } from "../../../lib/exerciseFormat";
 
 export default function ClientCreateWorkoutPage() {
@@ -18,10 +18,51 @@ export default function ClientCreateWorkoutPage() {
     { name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }
   ]);
   const [loading, setLoading] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [existingLogId, setExistingLogId] = useState(null);
+  const [markAsCompleted, setMarkAsCompleted] = useState(false);
+  const [loadingExisting, setLoadingExisting] = useState(false);
 
   useEffect(() => {
     setSessionDate(localDateKey(new Date()) || "");
+    const id = new URLSearchParams(window.location.search).get("edit");
+    if (id) setEditId(id);
   }, []);
+
+  useEffect(() => {
+    if (!editId) return;
+    let active = true;
+    async function loadPersonalWorkout() {
+      setLoadingExisting(true);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) { window.location.assign("/login"); return; }
+        const { data: program, error } = await supabase.from("programs").select("*, exercises(*)").eq("id", editId).eq("user_id", user.id).maybeSingle();
+        if (error) throw error;
+        if (!program) throw new Error("Cette séance libre ne vous appartient pas ou n’existe plus.");
+        const { data: logs, error: logsError } = await supabase.from("workout_logs").select("id").eq("program_id", editId).eq("user_id", user.id).order("created_at", { ascending: false }).limit(1);
+        if (logsError) throw logsError;
+        const source = [...(program.exercises || [])].sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
+        const counts = source.reduce((result, exercise) => ({ ...result, [exercise.order_index]: (result[exercise.order_index] || 0) + 1 }), {});
+        if (!active) return;
+        setTitle(program.title || "");
+        setCoachNote(program.coach_note || "");
+        setSessionDate(localDateInputValue(program.scheduled_at) || localDateKey(new Date()) || "");
+        setSelectedCoachIds(program.visible_coach_ids || []);
+        setExercises(source.length ? source.map((exercise) => ({ id: exercise.id, name: exercise.name || "", sets: Number(exercise.sets) || 4, reps: exercise.reps || "10-12", target_weight: exercise.target_weight || "", coach_comment: exercise.coach_comment || "", superset_group: counts[exercise.order_index] > 1 ? "group-" + exercise.order_index : null })) : [{ name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }]);
+        const existingLog = logs?.[0]?.id || null;
+        setExistingLogId(existingLog);
+        setMarkAsCompleted(Boolean(existingLog));
+      } catch (error) {
+        alert(error.message || "Impossible de charger cette séance.");
+        window.location.assign("/client");
+      } finally {
+        if (active) setLoadingExisting(false);
+      }
+    }
+    loadPersonalWorkout();
+    return () => { active = false; };
+  }, [editId]);
 
   useEffect(() => {
     async function loadCoaches() {
@@ -77,65 +118,82 @@ export default function ClientCreateWorkoutPage() {
     setExercises(updated);
   };
 
-  // Sauvegarde de la séance personnelle de l'élève
+  const handleExerciseFieldChange = (index, field, value) => {
+    const updated = [...exercises];
+    const group = updated[index]?.superset_group;
+    if (field === "sets" && group) updated.forEach((exercise) => { if (exercise.superset_group === group) exercise.sets = value; });
+    else updated[index][field] = value;
+    setExercises(updated);
+  };
+
+  // Crée ou met à jour une séance personnelle, et peut l'enregistrer comme déjà réalisée.
   const handleCreatePersonalWorkout = async (e) => {
     e.preventDefault();
     if (!title.trim()) return alert("Le titre de la séance est obligatoire.");
-
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return (window.location.href = "/login");
-
-      // 1. Enregistrer le programme avec user_id (séance perso)
-      const { data: progData, error: progErr } = await supabase
-        .from("programs")
-        .insert([{
-          title,
-          coach_note: coachNote,
-          scheduled_at: sessionDate ? new Date(`${sessionDate}T12:00:00`).toISOString() : null,
-          user_id: user.id, // Marque la séance comme appartenant à l'élève
-          visible_coach_ids: selectedCoachIds,
-        }])
-        .select()
-        .single();
-
-      if (progErr) throw progErr;
-
-      // 2. Insérer les exercices associés
+      const programValues = {
+        title: title.trim(), coach_note: coachNote.trim() || null,
+        scheduled_at: sessionDate ? new Date(sessionDate + "T12:00:00").toISOString() : null,
+        visible_coach_ids: selectedCoachIds,
+      };
+      let programId = editId;
+      if (editId) {
+        const { error } = await supabase.from("programs").update(programValues).eq("id", editId).eq("user_id", user.id);
+        if (error) throw error;
+        const { error: deleteError } = await supabase.from("exercises").delete().eq("program_id", editId);
+        if (deleteError) throw deleteError;
+      } else {
+        const { data, error } = await supabase.from("programs").insert([{ ...programValues, user_id: user.id }]).select("id").single();
+        if (error) throw error;
+        programId = data.id;
+      }
       let nextOrderIndex = 0;
       const orderByGroup = new Map();
-      const exToInsert = exercises
-        .filter((ex) => ex.name.trim() !== "")
-        .map((ex, idx) => {
-          let order_index;
-          if (ex.superset_group) {
-            if (!orderByGroup.has(ex.superset_group)) orderByGroup.set(ex.superset_group, nextOrderIndex++);
-            order_index = orderByGroup.get(ex.superset_group);
-          } else order_index = nextOrderIndex++;
-          const isSpecial = isOpenFormatExercise(ex.name);
-          return {
-          program_id: progData.id,
-          name: ex.name,
-          sets: isSpecial ? 1 : parseInt(ex.sets) || 3,
-          reps: ex.reps,
-          target_weight: isSpecial ? null : ex.target_weight,
-          coach_comment: ex.coach_comment?.trim() || null,
-          order_index
-        }; });
-
-      if (exToInsert.length > 0) {
-        const { error: exErr } = await supabase.from("exercises").insert(exToInsert);
-        if (exErr) throw exErr;
+      const setCountByGroup = new Map();
+      exercises.forEach((exercise) => { if (exercise.superset_group && !setCountByGroup.has(exercise.superset_group)) setCountByGroup.set(exercise.superset_group, exercise.sets); });
+      const exerciseRows = exercises.filter((exercise) => exercise.name.trim()).map((exercise) => {
+        let order_index;
+        if (exercise.superset_group) {
+          if (!orderByGroup.has(exercise.superset_group)) orderByGroup.set(exercise.superset_group, nextOrderIndex++);
+          order_index = orderByGroup.get(exercise.superset_group);
+        } else order_index = nextOrderIndex++;
+        const isSpecial = isOpenFormatExercise(exercise.name);
+        return {
+          program_id: programId, name: exercise.name.trim(),
+          sets: isSpecial ? 1 : Number(exercise.superset_group ? setCountByGroup.get(exercise.superset_group) : exercise.sets) || 3,
+          reps: exercise.reps || "10-12", target_weight: isSpecial ? null : exercise.target_weight || null,
+          coach_comment: exercise.coach_comment?.trim() || null, order_index,
+        };
+      });
+      let savedExercises = [];
+      if (exerciseRows.length) {
+        const { data, error } = await supabase.from("exercises").insert(exerciseRows).select("id,name,sets,reps,target_weight,order_index");
+        if (error) throw error;
+        savedExercises = data || [];
       }
-
-      alert("Séance personnelle créée avec succès ! 💪");
+      if (existingLogId) {
+        const { error } = await supabase.from("workout_logs").update({ student_comment: coachNote.trim() || null }).eq("id", existingLogId).eq("user_id", user.id);
+        if (error) throw error;
+      } else if (markAsCompleted) {
+        const completedSets = {};
+        const actualPerformances = savedExercises.map((exercise) => {
+          const sets = Array.from({ length: Math.max(1, Number(exercise.sets) || 1) }, (_, index) => {
+            completedSets[exercise.id + "-" + index] = true;
+            return { set_index: index + 1, reps: exercise.reps || "-", weight: exercise.target_weight || null, completed: true };
+          });
+          return { exercise_id: exercise.id, name: exercise.name, comment: exercise.coach_comment || null, sets };
+        });
+        const { error } = await supabase.from("workout_logs").insert([{ program_id: programId, user_id: user.id, completed_at: sessionDate ? new Date(sessionDate + "T12:00:00").toISOString() : new Date().toISOString(), duration_seconds: 0, completed_sets: completedSets, actual_performances: actualPerformances, student_comment: coachNote.trim() || null, status: "completed" }]);
+        if (error) throw error;
+      }
+      alert(editId ? "Séance libre modifiée." : markAsCompleted ? "Séance libre enregistrée comme réalisée." : "Séance personnelle créée avec succès ! 💪");
       window.location.href = "/client";
     } catch (err) {
-      alert("Erreur lors de la création : " + err.message);
-    } finally {
-      setLoading(false);
-    }
+      alert("Erreur lors de l'enregistrement : " + err.message);
+    } finally { setLoading(false); }
   };
 
   return (
@@ -150,7 +208,7 @@ export default function ClientCreateWorkoutPage() {
         <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
           Espace Élève
         </span>
-        <h1 className="text-2xl sm:text-3xl font-black text-white mt-2">Créer ma séance libre</h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-white mt-2">{editId ? "Modifier ma séance libre" : "Créer ma séance libre"}</h1>
       </div>
 
       <form onSubmit={handleCreatePersonalWorkout} className="space-y-6">
@@ -183,6 +241,7 @@ export default function ClientCreateWorkoutPage() {
             <DatePickerField id="free-session-date" label="Date de la séance" value={sessionDate} onChange={setSessionDate} placeholder="Choisir une date" />
             <p className="mt-1.5 text-[11px] text-slate-500">La date du jour est proposée par défaut. Modifie-la si tu saisis une séance après l’avoir réalisée.</p>
           </div>
+          {existingLogId ? <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300">Cette séance est déjà enregistrée comme réalisée. Tes notes peuvent encore être modifiées.</div> : <label className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300"><input type="checkbox" checked={markAsCompleted} onChange={(event) => setMarkAsCompleted(event.target.checked)} className="mt-0.5 accent-amber-400" /><span><strong className="text-white">Séance déjà réalisée</strong><span className="mt-1 block text-[11px] text-slate-500">À cocher pour enregistrer directement cette séance dans ton historique, sans lancer le chronomètre.</span></span></label>}
         </div>
 
         {/* Liste des exercices */}
@@ -238,9 +297,7 @@ export default function ClientCreateWorkoutPage() {
                     type="number"
                     value={ex.sets}
                     onChange={(e) => {
-                      const updated = [...exercises];
-                      updated[idx].sets = e.target.value;
-                      setExercises(updated);
+                      handleExerciseFieldChange(idx, "sets", e.target.value);
                     }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 px-2 text-xs text-white"
                   />
