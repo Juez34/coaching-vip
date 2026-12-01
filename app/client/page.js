@@ -109,16 +109,10 @@ export default function ClientDashboardPage() {
 
   const sessionsToolbar = (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-white sm:text-base">
-          <Dumbbell className="h-4 w-4 text-amber-400" />
-          <span>Mes entraînements</span>
-        </h2>
-        <div className="flex items-center gap-2" aria-label="Résumé des séances">
-          <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold text-amber-200">{programs.filter((program) => !workoutLogs.some((log) => log.program_id === program.id)).length} à venir</span>
-          <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-200">{workoutLogs.length} réalisées</span>
-        </div>
-      </div>
+      <h2 className="flex items-center gap-2 text-sm font-bold text-white sm:text-base">
+        <Dumbbell className="h-4 w-4 text-amber-400" />
+        <span>Mes entraînements</span>
+      </h2>
       <div className="flex flex-wrap items-center gap-2">
         <SessionViewToggle view={sessionView} onChange={setSessionView} />
         <Link href="/client/create" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"><Plus className="h-4 w-4" />Séance libre</Link>
@@ -137,31 +131,26 @@ export default function ClientDashboardPage() {
   return (
     <div className="vip-dashboard min-h-screen bg-transparent text-slate-100 font-sans p-4 sm:p-6 max-w-6xl mx-auto pb-24">
       {/* En-tête Profil Client avec bouton d'accès au Profil */}
-      <div className="relative overflow-hidden vip-hero vip-welcome-hero rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 mb-7 flex items-center justify-between sm:p-8">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
-            Espace Élève
-          </span>
-          <h1 className="text-2xl font-black text-white mt-2">
+      <div className="relative mb-5 overflow-hidden vip-hero vip-welcome-hero rounded-3xl border border-slate-800 p-4 shadow-2xl shadow-black/20 sm:p-7">
+        <div className="vip-welcome-image" aria-hidden="true" />
+        <div className="relative z-10 w-full pr-11">
+          <h1 className="text-2xl font-black text-white sm:text-3xl">
             Bonjour, {userProfile?.full_name || "Sportif"} 👋
           </h1>
-          {todaysProgram && <Link href={`/client/workout/${todaysProgram.id}`} className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-gradient-to-r from-amber-400/15 to-orange-400/5 px-4 py-3 hover:border-amber-300"><span><span className="block text-[10px] font-black uppercase tracking-wider text-amber-300">Votre séance du jour</span><span className="mt-1 block text-sm font-bold text-white">{todaysProgram.title}</span></span><ChevronRight className="h-5 w-5 shrink-0 text-amber-300" /></Link>}
-          <p className="text-xs text-slate-400 mt-1">
-            Retrouvez vos séances et suivez vos progrès d'entraînement.
+          <p className="mt-1 text-sm text-slate-300">
+            Prêt pour votre prochaine séance ?
           </p>
+          {todaysProgram && <Link href={`/client/workout/${todaysProgram.id}`} className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-slate-950/55 px-4 py-3 shadow-lg shadow-black/10 transition hover:border-amber-300"><span><span className="block text-[10px] font-black uppercase tracking-wider text-amber-300">Votre séance du jour</span><span className="mt-1 block text-sm font-bold text-white">{todaysProgram.title}</span></span><ChevronRight className="h-5 w-5 shrink-0 text-amber-300" /></Link>}
         </div>
-
-        {/* Bouton d'accès au profil */}
         <Link
           href="/client/profile"
-          className="bg-slate-950 hover:bg-slate-800 border border-slate-800 text-amber-400 p-3 rounded-xl transition-all shadow-md flex items-center justify-center cursor-pointer"
+          className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/45 text-amber-300 shadow-lg backdrop-blur transition hover:border-amber-300/50 hover:bg-slate-950/70"
           title="Mon profil"
+          aria-label="Mon profil"
         >
-          <User className="w-5 h-5" />
+          <User className="h-4 w-4" />
         </Link>
       </div>
-
-
 
       {/* Section des Séances */}
       <div className="space-y-5">
