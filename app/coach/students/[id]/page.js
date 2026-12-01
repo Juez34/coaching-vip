@@ -116,6 +116,17 @@ export default function CoachStudentDetailPage() {
     return aDate - bDate || new Date(b.created_at) - new Date(a.created_at);
   });
 
+  const sessionsToolbar = (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-white sm:text-base">
+        <Dumbbell className="h-4 w-4 text-amber-400" />
+        <span>Séances attribuées</span>
+        <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-300">{programs.length}</span>
+      </h2>
+      <SessionViewToggle view={sessionView} onChange={setSessionView} />
+    </div>
+  );
+
   const handleDeleteProgram = async (e, programId) => {
     e.preventDefault();
     e.stopPropagation(); // Évite de déclencher la redirection de la carte
@@ -189,8 +200,9 @@ export default function CoachStudentDetailPage() {
       </Link>
 
       {/* En-tête Profil Élève */}
-      <div className="mb-7 flex flex-col items-start justify-between gap-4 vip-hero rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 shadow-2xl shadow-black/20 sm:flex-row sm:items-center sm:p-8">
-        <div className="flex items-center gap-4">
+      <div className="relative mb-7 flex flex-col items-start justify-between gap-4 overflow-hidden vip-hero vip-welcome-hero rounded-3xl border border-slate-800 p-5 shadow-2xl shadow-black/20 sm:flex-row sm:items-center sm:p-7">
+        <div className="vip-welcome-image" aria-hidden="true" />
+        <div className="relative z-10 flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center text-amber-400 font-black text-xl">
             {student?.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}
           </div>
@@ -222,7 +234,7 @@ export default function CoachStudentDetailPage() {
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <div className="relative z-10 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Link href={`/coach/students/${studentId}/progress`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-amber-400/40 hover:text-amber-300"><TrendingUp className="h-4 w-4" />Suivi & export Calc</Link>
           <Link
             href={`/coach/new-program?${student?.is_offline_client ? "client" : "student"}=${studentId}${selectedCalendarDate ? `&date=${selectedCalendarDate}` : ""}`}
@@ -236,13 +248,7 @@ export default function CoachStudentDetailPage() {
 
       {/* Section des Séances */}
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <Dumbbell className="w-4 h-4 text-amber-400" />
-            <span>Séances attribuées ({programs.length})</span>
-          </h2>
-          <SessionViewToggle view={sessionView} onChange={setSessionView} />
-        </div>
+        {sessionView === "list" && <div className="vip-calendar-shell rounded-2xl border border-slate-800 p-3 sm:p-5">{sessionsToolbar}</div>}
 
         {programs.length === 0 && sessionView === "list" ? (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">
@@ -252,7 +258,7 @@ export default function CoachStudentDetailPage() {
           sessionView === "calendar" ? (
             <>
               {programs.length === 0 && logs.length === 0 && <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-400">Aucune séance attribuée à cet élève pour le moment.</div>}
-              <SessionCalendar events={calendarEvents} isCoach onSelectedDateChange={setSelectedCalendarDate} onDuplicate={handleDuplicateSession} />
+              <SessionCalendar events={calendarEvents} isCoach onSelectedDateChange={setSelectedCalendarDate} onDuplicate={handleDuplicateSession} toolbar={sessionsToolbar} />
             </>
           ) : <div className="space-y-4">
             {orderedPrograms.map((prog) => {
