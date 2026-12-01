@@ -340,7 +340,7 @@ function EditProgramForm() {
                 return (
                 <div
                   key={index}
-                  className={`p-4 rounded-xl border space-y-3 relative ${ex.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-slate-800 bg-slate-950"} ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
+                  className={`p-4 rounded-xl border space-y-3 relative ${ex.superset_group ? "border-violet-400/50 bg-violet-500/10" : exerciseFormat === "warmup" ? "border-cyan-400/40 bg-cyan-500/10" : exerciseFormat === "wod" ? "border-orange-400/40 bg-orange-500/10" : exerciseFormat === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-500/10" : "border-blue-400/35 bg-blue-950/25"} ${ex.superset_group ? "w-[calc(50%-0.375rem)] min-w-0" : "w-full"}`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-[11px] font-bold uppercase text-slate-500">{ex.superset_group ? "Superset · " : "Exercice · "}{index + 1}</span>

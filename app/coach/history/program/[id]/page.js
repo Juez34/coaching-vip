@@ -252,7 +252,7 @@ export default function CoachProgramHistoryPage() {
                           const setsArr = Array.isArray(exo.sets) ? exo.sets : [];
 
                           return (
-                            <div key={idx} className={`rounded-xl border p-3.5 space-y-2 ${group.paired ? "border-violet-300/40 bg-violet-950/20" : format === "warmup" ? "border-cyan-400/40 bg-cyan-950/30" : format === "wod" ? "border-orange-400/40 bg-orange-950/30" : format === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-950/30" : "border-slate-800 bg-slate-900"}` }>
+                            <div key={idx} className={`rounded-xl border p-3.5 space-y-2 ${group.paired ? "border-violet-300/40 bg-violet-950/20" : format === "warmup" ? "border-cyan-400/40 bg-cyan-950/30" : format === "wod" ? "border-orange-400/40 bg-orange-950/30" : format === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-950/30" : "border-blue-400/40 bg-blue-950/35"}` }>
                               <div className="flex justify-between items-center">
                                 <span className="font-bold text-white text-xs">{exoName}</span>{format !== "standard" && <span className="ml-2 text-[9px] font-black uppercase text-slate-300">{format === "warmup" ? "Échauffement" : format === "wod" ? "WOD" : "Tabata"}</span>}
                                 {exo.comment && (

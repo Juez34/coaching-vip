@@ -313,7 +313,7 @@ export default function WorkoutSessionPage() {
           const isSpecial = exerciseFormat !== "standard";
           const tabata = parseTabataDetails(ex.reps);
           const inSuperset = group.items.length > 1;
-          const color = inSuperset ? "border-violet-300/30 bg-slate-950/90" : exerciseFormat === "warmup" ? "border-cyan-400/50 bg-cyan-950/40" : exerciseFormat === "wod" ? "border-orange-400/50 bg-orange-950/40" : exerciseFormat === "tabata" ? "border-fuchsia-400/50 bg-fuchsia-950/40" : "border-slate-800 bg-slate-900";
+          const color = inSuperset ? "border-violet-300/30 bg-slate-950/90" : exerciseFormat === "warmup" ? "border-cyan-400/50 bg-cyan-950/40" : exerciseFormat === "wod" ? "border-orange-400/50 bg-orange-950/40" : exerciseFormat === "tabata" ? "border-fuchsia-400/50 bg-fuchsia-950/40" : "border-blue-400/40 bg-blue-950/35";
           return (
           <div key={ex.id} className={`rounded-xl border p-2.5 sm:p-3.5 space-y-2 shadow-sm ${color}`}>
             <div className="flex justify-between items-center">
