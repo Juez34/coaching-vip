@@ -101,7 +101,7 @@ function SessionCard({ event, isCoach, onDuplicate }) {
   const exerciseGroups = [];
   exercises.forEach((exercise) => { const last = exerciseGroups[exerciseGroups.length - 1]; if (last && exercise.order_index != null && last.order_index === exercise.order_index) last.items.push(exercise); else exerciseGroups.push({ order_index: exercise.order_index, items: [exercise] }); });
   return (
-    <div className={`min-w-0 rounded-xl border p-3 transition-colors ${reviewStatus.color === "rose" ? "border-rose-400/25 bg-slate-900 hover:border-rose-300/60" : reviewStatus.color === "emerald" ? "border-emerald-400/20 bg-slate-900 hover:border-emerald-300/60" : "border-amber-400/20 bg-slate-900 hover:border-amber-400/50"}`}>
+    <div className={`vip-session-card min-w-0 rounded-xl border p-3 transition-colors ${reviewStatus.color === "rose" ? "border-rose-400/25 bg-slate-900 hover:border-rose-300/60" : reviewStatus.color === "emerald" ? "border-emerald-400/20 bg-slate-900 hover:border-emerald-300/60" : "border-amber-400/20 bg-slate-900 hover:border-amber-400/50"}`}>
       <Link href={event.href} className="block">
       <div className="flex min-w-0 items-start gap-2">
         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${reviewStatus.color === "rose" ? "bg-rose-400" : reviewStatus.color === "emerald" ? "bg-emerald-400" : "bg-amber-400"}`} />
@@ -190,7 +190,7 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
               aria-label={`${dateTitle(day, { dateStyle: "full" })}, ${dayEvents.length} événement${dayEvents.length > 1 ? "s" : ""}`}
               aria-pressed={selectedDate === key}
               onClick={() => selectDate(key)}
-              className={`flex min-h-[5.25rem] w-full flex-col items-stretch gap-1 rounded-lg border p-1 text-left text-xs transition-colors sm:min-h-28 sm:p-1.5 ${selectedDate === key ? "border-amber-400 bg-amber-400/10" : "border-transparent hover:border-slate-700"} ${inMonth ? "text-slate-200" : "text-slate-600"}`}
+              className={`flex min-h-[5.25rem] w-full flex-col items-stretch gap-1 vip-calendar-day rounded-lg border p-1 text-left text-xs transition-colors sm:min-h-28 sm:p-1.5 ${selectedDate === key ? "border-amber-400 bg-amber-400/10" : "border-transparent hover:border-slate-700"} ${inMonth ? "text-slate-200" : "text-slate-600"}`}
             >
               <span className={`self-center font-semibold ${selectedDate === key ? "text-amber-300" : ""}`}>{day.getDate()}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -229,7 +229,7 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
         Les séances prévues apparaissent à leur date programmée. Les séances réalisées apparaissent à leur date de réalisation.
       </p>
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
+      <div className="vip-calendar-shell rounded-2xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-2 sm:justify-start">
             <button type="button" onClick={() => movePeriod(-1)} className="rounded-lg border border-slate-800 p-2 text-slate-300 hover:text-amber-400" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></button>

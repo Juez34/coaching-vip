@@ -2,7 +2,80 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+  --vip-ink: #090b13;
+  --vip-panel: rgba(18, 21, 33, 0.88);
+  --vip-line: rgba(148, 163, 184, 0.14);
+}
+
+html { background: var(--vip-ink); }
 body {
-  background-color: #020617;
+  min-height: 100vh;
   color: #f8fafc;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(99, 102, 241, 0.14), transparent 34rem),
+    radial-gradient(ellipse at 95% 14%, rgba(245, 158, 11, 0.09), transparent 30rem),
+    linear-gradient(145deg, #0b0d16 0%, #090b13 52%, #101019 100%);
+  background-attachment: fixed;
+}
+
+.vip-dashboard {
+  position: relative;
+  isolation: isolate;
+}
+.vip-dashboard::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  opacity: 0.38;
+  background-image: radial-gradient(rgba(203, 213, 225, 0.11) 0.65px, transparent 0.65px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(to bottom, black, transparent 70%);
+}
+.vip-hero {
+  position: relative;
+  border-color: rgba(251, 191, 36, 0.18) !important;
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(245, 158, 11, 0.12), transparent 34%),
+    linear-gradient(135deg, rgba(27, 30, 45, 0.96), rgba(14, 16, 26, 0.98)) !important;
+  box-shadow: 0 24px 70px -45px rgba(245, 158, 11, 0.42), 0 16px 50px -40px #000;
+}
+.vip-panel {
+  border-color: var(--vip-line) !important;
+  background: linear-gradient(145deg, rgba(23, 26, 39, 0.88), rgba(15, 17, 27, 0.92)) !important;
+  box-shadow: 0 16px 44px -38px rgba(0, 0, 0, 0.9);
+}
+.vip-calendar-shell {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  background: linear-gradient(145deg, rgba(20, 23, 35, 0.96), rgba(14, 16, 25, 0.96)) !important;
+  box-shadow: 0 24px 60px -46px rgba(129, 140, 248, 0.5);
+}
+.vip-calendar-day {
+  min-height: 5.25rem;
+  background: rgba(255, 255, 255, 0.018);
+}
+.vip-calendar-day:hover {
+  background: rgba(148, 163, 184, 0.07);
+}
+.vip-calendar-day[aria-pressed="true"] {
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.17), rgba(245, 158, 11, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.14);
+}
+.vip-session-card {
+  box-shadow: 0 12px 30px -24px rgba(0, 0, 0, 0.85);
+}
+.vip-session-card:hover {
+  transform: translateY(-1px);
+}
+.vip-nav {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  background: rgba(10, 12, 20, 0.88) !important;
+  box-shadow: 0 12px 32px -28px rgba(245, 158, 11, 0.6);
+}
+
+@media (max-width: 640px) {
+  .vip-calendar-day { min-height: 4.25rem; }
 }
