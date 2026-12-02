@@ -30,16 +30,9 @@ function NewProgramForm() {
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [movementCategoryMap, setMovementCategoryMap] = useState({});
+  const draftKeyRef = useRef(null);
+  const draftReadyRef = useRef(false);
   const markUnsavedChanges = () => {
-    if (!hasUnsavedChangesRef.current) {
-      formUrlRef.current = window.location.href;
-      window.history.pushState(
-        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
-        "",
-        formUrlRef.current
-      );
-      guardHistoryEntryRef.current = true;
-    }
     hasUnsavedChangesRef.current = true;
   };
   const [fetchingStudents, setFetchingStudents] = useState(true);
@@ -58,6 +51,14 @@ function NewProgramForm() {
 
   useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
+    if (!guardHistoryEntryRef.current) {
+      window.history.pushState(
+        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
+        "",
+        formUrlRef.current
+      );
+      guardHistoryEntryRef.current = true;
+    }
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
     const warnBeforeUnload = (event) => {
       if (!hasUnsavedChangesRef.current) return;
@@ -73,11 +74,16 @@ function NewProgramForm() {
         router.push(pendingNavigation);
         return;
       }
-      if (!hasUnsavedChangesRef.current || !guardHistoryEntryRef.current) return;
+      if (!guardHistoryEntryRef.current) return;
 
-      // The extra same-URL history entry keeps the form mounted while the
-      // confirmation is shown. Back has only popped that guard entry so far.
+      // Back first consumes a same-URL sentinel. Only proceed to the previous
+      // page after the user confirms, or immediately when the form is clean.
       guardHistoryEntryRef.current = false;
+      if (!hasUnsavedChangesRef.current) {
+        event.stopImmediatePropagation();
+        window.history.back();
+        return;
+      }
       if (loading) {
         event.stopImmediatePropagation();
         window.history.pushState(
@@ -110,6 +116,36 @@ function NewProgramForm() {
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
   }, [loading, router]);
+
+  useEffect(() => {
+    if (sourceProgramId) return;
+    const key = `coaching-vip:new-program-draft:${window.location.pathname}${window.location.search}`;
+    draftKeyRef.current = key;
+    try {
+      const saved = window.sessionStorage.getItem(key);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        if (typeof draft.title === "string") setTitle(draft.title);
+        if (typeof draft.scheduledDate === "string") setScheduledDate(draft.scheduledDate);
+        if (typeof draft.selectedStudentId === "string") setSelectedStudentId(draft.selectedStudentId);
+        if (typeof draft.selectedClientId === "string") setSelectedClientId(draft.selectedClientId);
+        if (Array.isArray(draft.exercises) && draft.exercises.length) setExercises(draft.exercises);
+        hasUnsavedChangesRef.current = true;
+      }
+    } catch (error) {
+      console.warn("Impossible de restaurer le brouillon de séance :", error);
+    }
+    draftReadyRef.current = true;
+  }, [sourceProgramId]);
+
+  useEffect(() => {
+    if (!draftReadyRef.current || !draftKeyRef.current) return;
+    try {
+      window.sessionStorage.setItem(draftKeyRef.current, JSON.stringify({ title, scheduledDate, selectedStudentId, selectedClientId, exercises }));
+    } catch (error) {
+      console.warn("Impossible d’enregistrer le brouillon de séance :", error);
+    }
+  }, [title, scheduledDate, selectedStudentId, selectedClientId, exercises]);
 
   useEffect(() => {
     if (!sourceProgramId) return;
@@ -334,6 +370,7 @@ function NewProgramForm() {
       }
 
       hasUnsavedChangesRef.current = false;
+      if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
       const destination = `/coach/students/${selectedStudentId || selectedClientId}`;
       if (guardHistoryEntryRef.current) {
         pendingGuardNavigationRef.current = destination;
@@ -361,14 +398,14 @@ function NewProgramForm() {
     <div className={`min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 pb-24 mx-auto ${showStudentProgress ? "max-w-[1600px]" : "max-w-3xl"}`}>
       <div className={showStudentProgress ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]" : ""}>
       <div className={showStudentProgress ? "min-w-0" : ""}>
-      <Link
-        href={selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach"}
-        onClick={(event) => {
-          if (!hasUnsavedChangesRef.current) return;
-          event.preventDefault();
-          if (loading || !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
+      <button
+        type="button"
+        onClick={() => {
+          if (loading) return;
+          if (hasUnsavedChangesRef.current && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
-            const destination = event.currentTarget.getAttribute("href");
+          if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
+          const destination = selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach";
           if (guardHistoryEntryRef.current) {
             pendingGuardNavigationRef.current = destination;
             window.history.back();
@@ -380,7 +417,7 @@ function NewProgramForm() {
       >
         <ArrowLeft className="w-4 h-4" />
         <span>Retour au dossier élève</span>
-      </Link>
+      </button>
 
       <div className="vip-calendar-shell mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 p-5 sm:p-6">
         <div>
@@ -566,20 +603,15 @@ function NewProgramForm() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                   />
                   {personalRecord && (
-                    <div className="mt-1.5 space-y-2 text-[10px]">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-slate-400">Record : {personalRecord.weight && `${personalRecord.weight} kg`}{personalRecord.weight && personalRecord.reps && " · "}{personalRecord.reps && `${personalRecord.reps} reps`}</span>
+                    <div className="mt-1.5 text-[10px]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <span className="text-slate-400">1RM : {personalRecord.weight && `${personalRecord.weight} kg`}{personalRecord.weight && personalRecord.reps && " · "}{personalRecord.reps && `${personalRecord.reps} reps`}</span>
                         {personalRecord.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(personalRecord.weight))} className="font-bold text-amber-300 hover:text-amber-200">Utiliser le record</button>}
+                        {Number.isFinite(Number.parseFloat(String(personalRecord.weight || "").replace(",", "."))) && Number.parseFloat(String(personalRecord.weight || "").replace(",", ".")) > 0 && [60, 70, 80, 90, 100].map((percentage) => {
+                          const targetWeight = Number((Number.parseFloat(String(personalRecord.weight).replace(",", ".")) * percentage / 100).toFixed(1));
+                          return <button key={percentage} type="button" onClick={() => handleExerciseChange(index, "target_weight", String(targetWeight))} className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-bold text-amber-200 transition hover:border-amber-300/50 hover:bg-amber-400/15" title={`Remplir la charge à ${percentage}% du 1RM`}>{percentage}%</button>;
+                        })}
                       </div>
-                      {Number.isFinite(Number.parseFloat(String(personalRecord.weight || "").replace(",", "."))) && Number.parseFloat(String(personalRecord.weight || "").replace(",", ".")) > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mr-1 text-slate-500">Pourcentage du record :</span>
-                          {[60, 70, 80, 90].map((percentage) => {
-                            const targetWeight = Number((Number.parseFloat(String(personalRecord.weight).replace(",", ".")) * percentage / 100).toFixed(1));
-                            return <button key={percentage} type="button" onClick={() => handleExerciseChange(index, "target_weight", String(targetWeight))} className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-bold text-amber-200 transition hover:border-amber-300/50 hover:bg-amber-400/15" title={`${percentage}% du record de ${personalRecord.weight} kg = ${targetWeight} kg`}>{percentage}% · {targetWeight} kg</button>;
-                          })}
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>}
