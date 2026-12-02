@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
-import { Menu, X, LayoutDashboard, UserRound, Users, Dumbbell, LogOut, ChevronDown, Search, Inbox, UserPlus } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserRound, Users, Dumbbell, LogOut, ChevronDown, Search, Inbox, UserPlus, Bell } from "lucide-react";
 
 const ROLE_ITEMS = {
   admin: [
@@ -31,6 +31,7 @@ export default function RoleNavigation({ role = "student" }) {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [notificationCount, setNotificationCount] = useState(0);
   const menuRef = useRef(null);
   const router = useRouter();
   const items = ROLE_ITEMS[role] || ROLE_ITEMS.student;
@@ -40,18 +41,32 @@ export default function RoleNavigation({ role = "student" }) {
     const loadPendingCount = async () => {
       const { data: authData } = await supabase.auth.getUser();
       if (!authData?.user) return;
-      const { data } = await supabase.rpc("list_coaching_requests");
-      if (!active || !data) return;
-      setPendingCount(data.filter((item) => item.receiver_id === authData.user.id && item.status === "pending").length);
+      const user = authData.user;
+      const { data: requests } = await supabase.rpc("list_coaching_requests");
+      if (!active) return;
+      setPendingCount((requests || []).filter((item) => item.receiver_id === user.id && item.status === "pending").length);
+      if (role === "student") {
+        const [{ data: programs }, { data: logs }] = await Promise.all([
+          supabase.from("programs").select("id").or("student_id.eq." + user.id + ",user_id.eq." + user.id),
+          supabase.from("workout_logs").select("program_id").eq("user_id", user.id).eq("status", "completed")
+        ]);
+        const completed = new Set((logs || []).map((item) => String(item.program_id)));
+        if (active) setNotificationCount((programs || []).filter((item) => !completed.has(String(item.id))).length);
+      } else if (role === "coach") {
+        const { count, error } = await supabase.from("workout_logs").select("id", { count: "exact", head: true }).eq("coach_reviewed", false);
+        if (active && !error) setNotificationCount(count || 0);
+      }
     };
     loadPendingCount();
     const onFocus = () => loadPendingCount();
+    const interval = window.setInterval(loadPendingCount, 60000);
     window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
     };
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     const onPointerDown = (event) => {
@@ -90,7 +105,11 @@ export default function RoleNavigation({ role = "student" }) {
           <span className="block text-[10px] uppercase tracking-wider text-slate-500">{role === "admin" ? "Espace administrateur" : role === "coach" ? "Espace coach" : "Espace élève"}</span></span>
         </Link>
 
-        <div className="relative" ref={menuRef}>
+        <div className="relative flex items-center gap-2" ref={menuRef}>
+          {role !== "admin" && <Link href={role === "coach" ? "/coach" : "/client"} aria-label={"Notifications (" + notificationCount + ")"} title={role === "coach" ? "Séances réalisées à relire" : "Séances à faire"} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
+            <Bell className="h-4 w-4" />
+            {notificationCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-amber-400 px-1.5 py-0.5 text-center text-[10px] font-black text-slate-950">{notificationCount > 99 ? "99+" : notificationCount}</span>}
+          </Link>}
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
