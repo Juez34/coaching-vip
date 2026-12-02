@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, Suspense } from "react";
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
 import { 
-  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare 
+  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History 
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -38,6 +38,7 @@ function NewProgramForm() {
   const [selectedClientId, setSelectedClientId] = useState(initialClientId || "");
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [movementHistory, setMovementHistory] = useState({});
+  const [openMovementHistory, setOpenMovementHistory] = useState(null);
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
@@ -442,7 +443,7 @@ function NewProgramForm() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
+                <div className="relative sm:col-span-2">
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                     Nom de l&apos;exercice
                   </label>
@@ -455,10 +456,22 @@ function NewProgramForm() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                   />
                   <p className="mt-1 text-[10px] text-slate-500">Le suivi reprend uniquement les mouvements du catalogue coach.</p>
-                  {previousMovement && <div className="mt-2 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3 text-[10px] text-slate-300">
-                    <p className="font-bold uppercase tracking-wide text-sky-300">Historique · {previousMovement.name}</p>
-                    {previousMovement.maxWeight !== null && <p className="mt-1">Charge max saisie : <strong className="text-white">{previousMovement.maxWeight} kg</strong></p>}
-                    <ul className="mt-1.5 space-y-1">{previousMovement.rows.slice(0, 3).map((row, historyIndex) => <li key={`${row.date}-${historyIndex}`}>{row.displayDate} · {row.sets}{row.weights !== "—" ? ` · ${row.weights} kg` : ""}</li>)}</ul>
+                  {previousMovement?.rows?.length > 0 && <div className="relative mt-2">
+                    <button type="button" onClick={() => setOpenMovementHistory((current) => current === index ? null : index)} aria-expanded={openMovementHistory === index} className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-400/5 px-2.5 py-1.5 text-[10px] font-bold text-sky-200 hover:bg-sky-400/10">
+                      <History className="h-3.5 w-3.5" />Historique · {Math.min(5, previousMovement.rows.length)} dernières performances
+                    </button>
+                    {openMovementHistory === index && <div role="status" className="absolute left-0 top-full z-30 mt-2 w-full max-w-lg rounded-xl border border-sky-300/30 bg-slate-950/95 p-3 text-[10px] text-slate-200 shadow-2xl shadow-sky-950/40 backdrop-blur">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="font-black uppercase tracking-wide text-sky-200">{previousMovement.name}</p>
+                        {previousMovement.maxWeight !== null && <span className="text-amber-300">Max saisie · {previousMovement.maxWeight} kg</span>}
+                        <button type="button" onClick={() => setOpenMovementHistory(null)} className="rounded px-1 text-slate-400 hover:text-white" aria-label="Fermer l’historique">×</button>
+                      </div>
+                      <ul className="space-y-1.5">{previousMovement.rows.slice(0, 5).map((row, historyIndex) => <li key={`${row.date}-${historyIndex}`} className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2">
+                        <span className="font-bold text-white">{row.displayDate || "Date inconnue"}</span>{row.session ? <span className="text-slate-400"> · {row.session}</span> : null}
+                        <span className="block mt-0.5 text-slate-300">{row.sets || "—"}{row.weights && row.weights !== "—" ? ` · ${row.weights} kg` : ""}</span>
+                        {row.note && <span className="mt-0.5 block whitespace-pre-wrap text-slate-400">{row.note}</span>}
+                      </li>)}</ul>
+                    </div>}
                   </div>}
                 </div>
 
