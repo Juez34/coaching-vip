@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download, Dumbbell } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download, Dumbbell, Pencil, Trash2 } from "lucide-react";
 import { getMonthGrid, localDateKey } from "../lib/sessionCalendar";
 import { getExerciseFormat, parseTabataDetails } from "../lib/exerciseFormat";
 
@@ -94,7 +94,7 @@ function ResultSummary({ log, exercises, reviewColor }) {
   );
 }
 
-function SessionCard({ event, isCoach, onDuplicate }) {
+function SessionCard({ event, isCoach, onDuplicate, onDelete }) {
   const completed = event.kind === "completed";
   const reviewStatus = eventReviewStatus(event);
   const exercises = event.exercises || [];
@@ -124,14 +124,18 @@ function SessionCard({ event, isCoach, onDuplicate }) {
 
       {isCoach && completed && event.log && <ResultSummary log={event.log} exercises={exercises} reviewColor={reviewStatus.color} />}
       </Link>
-      {isCoach && event.programId && <Link href={`/coach/programs/${event.programId}/export${event.log?.id ? `?log=${event.log.id}` : ""}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
-      {!isCoach && event.programId && <Link href={`/client/history/${event.programId}/export${event.log?.id ? `?log=${event.log.id}` : ""}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Imprimer / enregistrer en PDF</Link>}
-      {isCoach && event.programId && onDuplicate && <button type="button" onClick={() => onDuplicate(event)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Copy className="h-3 w-3" />Dupliquer</button>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {event.editHref && <Link href={event.editHref} title="Modifier la séance" aria-label="Modifier la séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/30 text-sky-300 hover:bg-sky-400/10"><Pencil className="h-3.5 w-3.5" /></Link>}
+        {event.canDelete && event.programId && onDelete && <button type="button" onClick={(clickEvent) => onDelete(clickEvent, event)} title="Supprimer la séance" aria-label="Supprimer la séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/30 text-rose-300 hover:bg-rose-400/10"><Trash2 className="h-3.5 w-3.5" /></button>}
+        {isCoach && event.programId && <Link href={"/coach/programs/" + event.programId + "/export" + (event.log?.id ? "?log=" + event.log.id : "")} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
+        {!isCoach && event.programId && <Link href={"/client/history/" + event.programId + "/export" + (event.log?.id ? "?log=" + event.log.id : "")} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Imprimer / enregistrer en PDF</Link>}
+        {isCoach && event.programId && onDuplicate && <button type="button" onClick={() => onDuplicate(event)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Copy className="h-3 w-3" />Dupliquer</button>}
+      </div>
     </div>
   );
 }
 
-export default function SessionCalendar({ events, isCoach = false, onSelectedDateChange, onDuplicate, toolbar }) {
+export default function SessionCalendar({ events, isCoach = false, onSelectedDateChange, onDuplicate, onDelete, toolbar }) {
   const today = new Date();
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(today));
   const [mode, setMode] = useState("month");
@@ -218,7 +222,7 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
             {dateTitle(day, { weekday: "long", day: "numeric", month: "long" })}
           </button>
         </h4>
-        {dayEvents.length ? <div className={`grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>{dayEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} onDuplicate={onDuplicate} />)}</div> : <p className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-500">Aucune séance prévue ou réalisée.</p>}
+        {dayEvents.length ? <div className={`grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>{dayEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} onDuplicate={onDuplicate} onDelete={onDelete} />)}</div> : <p className="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-500">Aucune séance prévue ou réalisée.</p>}
       </section>
     );
   };
@@ -261,7 +265,7 @@ export default function SessionCalendar({ events, isCoach = false, onSelectedDat
       {mode === "month" && (
         <div className="space-y-2" aria-live="polite">
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-400"><CalendarDays className="h-4 w-4 text-amber-400" />{dateTitle(selected, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3>
-          {selectedEvents.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-500">Aucun événement enregistré ce jour-là.</p> : selectedEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} onDuplicate={onDuplicate} />)}
+          {selectedEvents.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-500">Aucun événement enregistré ce jour-là.</p> : selectedEvents.map((event) => <SessionCard key={event.id} event={event} isCoach={isCoach} onDuplicate={onDuplicate} onDelete={onDelete} />)}
         </div>
       )}
     </section>
