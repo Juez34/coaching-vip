@@ -173,7 +173,7 @@ export default function StudentProgressPage() {
                         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 p-4">
                           <button type="button" onClick={() => setExpandedMovementNames((current) => current.includes(movement.name) ? current.filter((name) => name !== movement.name) : [...current, movement.name])} aria-expanded={isExpanded} className="text-left">
                             <h3 className="text-sm font-black text-white">{movement.name}</h3>
-                            {movement.rows.length > 3 && <span className="mt-1 block text-[10px] font-semibold text-amber-300">{isExpanded ? "Afficher seulement les 3 dernières" : `Afficher les ${movement.rows.length} historiques`}</span>}
+                            {movement.rows.length > 3 && <span className="mt-1 block text-[10px] font-semibold text-amber-300">{isExpanded ? "Afficher seulement les 3 dernières" : `Tout l’historique (${movement.rows.length})`}</span>}
                           </button>
                           {movement.maxWeight !== null && <span className="rounded-lg border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold text-amber-300">Charge max saisie · {movement.maxWeight} kg</span>}
                         </header>
