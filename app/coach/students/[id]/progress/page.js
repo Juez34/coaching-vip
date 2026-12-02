@@ -25,6 +25,7 @@ export default function StudentProgressPage() {
   const [trackedCategories, setTrackedCategories] = useState([]);
   const [movementCategoryMap, setMovementCategoryMap] = useState({});
   const [movementSearch, setMovementSearch] = useState("");
+  const [expandedMovementNames, setExpandedMovementNames] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -75,8 +76,6 @@ export default function StudentProgressPage() {
     const pending = collectPlannedProgressRows(programs.filter((program) => !completedProgramIds.has(program.id)), trackedMovements);
     return [...completed, ...pending].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   }, [logs, programs, trackedMovements]);
-  const completedCount = logs.length;
-  const plannedCount = programs.filter((program) => !logs.some((log) => log.program_id === program.id)).length;
   const movements = useMemo(() => {
     const historyByName = new Map(groupProgressByMovement(rows).map((movement) => [normalizeMovementName(movement.name), movement]));
     return trackedMovements.map((name) => {
@@ -128,20 +127,14 @@ export default function StudentProgressPage() {
     <main className="min-h-screen bg-slate-950 px-4 py-6 text-slate-100 sm:px-6">
       <div className="mx-auto max-w-6xl space-y-6 pb-20">
         <Link href={`/coach/students/${studentId}`} className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-300"><ArrowLeft className="h-4 w-4" />Retour au dossier élève</Link>
-        <header className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <header className="vip-calendar-shell flex flex-col gap-4 rounded-2xl border border-slate-800 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">COACHING VIP · PROGRESSION</span>
             <h1 className="mt-3 text-2xl font-black text-white">{student?.full_name || "Suivi élève"}</h1>
-            <p className="mt-1 text-xs text-slate-400">Séances prévues et performances saisies après réalisation.</p>
+            <p className="mt-1 text-xs text-slate-400">Historique des mouvements et performances de l’élève.</p>
           </div>
           <button type="button" onClick={handleDownload} disabled={!rows.length} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"><Download className="h-4 w-4" />Exporter le suivi pour Calc</button>
         </header>
-
-        <section className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-[10px] font-bold uppercase text-slate-500">Séances réalisées</p><p className="mt-1 text-2xl font-black text-white">{completedCount}</p></div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-[10px] font-bold uppercase text-slate-500">Séances à venir</p><p className="mt-1 text-2xl font-black text-white">{plannedCount}</p></div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-[10px] font-bold uppercase text-slate-500">Mouvements suivis</p><p className="mt-1 text-2xl font-black text-white">{movements.length}</p></div>
-        </section>
 
         {movements.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900 p-8 text-center text-xs text-slate-400">
@@ -149,7 +142,7 @@ export default function StudentProgressPage() {
           </div>
         ) : (
           <>
-            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+            <section className="vip-calendar-shell rounded-2xl border border-slate-800 p-4 sm:p-5">
               <label className="mb-2 block text-[10px] font-bold uppercase tracking-wide text-slate-400">Rechercher un mouvement</label>
               <MovementPicker
                 value={movementSearch}
@@ -172,22 +165,29 @@ export default function StudentProgressPage() {
                       <h2 className="text-xs font-black uppercase tracking-wide text-violet-100">{category}</h2>
                       <span className="ml-auto rounded-full border border-violet-400/20 px-2 py-0.5 text-[10px] text-violet-200">{categoryMovements.length}</span>
                     </header>
-                    {categoryMovements.map((movement) => (
-                      <article key={movement.name} className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
-                        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 p-4">
-                          <h3 className="text-sm font-black text-white">{movement.name}</h3>
+                    {categoryMovements.map((movement) => {
+                      const isExpanded = expandedMovementNames.includes(movement.name);
+                      const visibleRows = isExpanded ? movement.rows : movement.rows.slice(0, 3);
+                      return (
+                      <article key={movement.name} className="vip-calendar-shell overflow-hidden rounded-2xl border border-slate-800">
+                        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 p-4">
+                          <button type="button" onClick={() => setExpandedMovementNames((current) => current.includes(movement.name) ? current.filter((name) => name !== movement.name) : [...current, movement.name])} aria-expanded={isExpanded} className="text-left">
+                            <h3 className="text-sm font-black text-white">{movement.name}</h3>
+                            {movement.rows.length > 3 && <span className="mt-1 block text-[10px] font-semibold text-amber-300">{isExpanded ? "Afficher seulement les 3 dernières" : `Afficher les ${movement.rows.length} historiques`}</span>}
+                          </button>
                           {movement.maxWeight !== null && <span className="rounded-lg border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold text-amber-300">Charge max saisie · {movement.maxWeight} kg</span>}
                         </header>
                         {movement.rows.length ? (
                           <div className="overflow-x-auto">
                             <table className="w-full min-w-[720px] text-left text-xs">
                               <thead className="bg-slate-950/70 text-[10px] uppercase text-slate-500"><tr><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Séance</th><th className="px-4 py-3">Séries × reps</th><th className="px-4 py-3">Total reps</th><th className="px-4 py-3">Poids par série</th><th className="px-4 py-3">Note / tempo</th></tr></thead>
-                              <tbody>{movement.rows.map((row, index) => <tr key={`${row.date}-${index}`} className="border-t border-slate-800/80 text-slate-300"><td className="whitespace-nowrap px-4 py-3">{row.status}</td><td className="whitespace-nowrap px-4 py-3">{row.displayDate || "—"}</td><td className="px-4 py-3">{row.session}</td><td className="px-4 py-3">{row.sets}</td><td className="px-4 py-3">{row.totalReps}</td><td className="px-4 py-3">{row.weights}</td><td className="max-w-sm whitespace-pre-wrap px-4 py-3 text-slate-400">{row.note || "—"}</td></tr>)}</tbody>
+                              <tbody>{visibleRows.map((row, index) => <tr key={`${row.date}-${index}`} className="border-t border-slate-800/80 text-slate-300"><td className="whitespace-nowrap px-4 py-3">{row.status}</td><td className="whitespace-nowrap px-4 py-3">{row.displayDate || "—"}</td><td className="px-4 py-3">{row.session}</td><td className="px-4 py-3">{row.sets}</td><td className="px-4 py-3">{row.totalReps}</td><td className="px-4 py-3">{row.weights}</td><td className="max-w-sm whitespace-pre-wrap px-4 py-3 text-slate-400">{row.note || "—"}</td></tr>)}</tbody>
                             </table>
                           </div>
                         ) : <p className="p-4 text-xs text-slate-500">Aucune séance prévue ou réalisée pour ce mouvement.</p>}
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
                 ))}
               </section>
