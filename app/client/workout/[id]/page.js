@@ -309,7 +309,7 @@ export default function WorkoutSessionPage() {
           <span>Aperçu des exercices ({exercises.length})</span>
         </h2>
 
-        {exerciseGroups.map((group, groupIndex) => <section key={group.order_index ?? groupIndex} className={group.items.length > 1 ? "rounded-2xl border-2 border-violet-400/50 bg-violet-500/10 p-2.5 sm:p-4" : "space-y-2"}>{group.items.length > 1 && <div className="mb-2 flex items-center justify-between rounded-xl bg-violet-400/15 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-violet-200"><span>Superset · enchaîner ces exercices</span><span>{group.items[0].exercise.sets} séries communes</span></div>}<div className={group.items.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3" : "space-y-2"}>{group.items.map(({ exercise: ex, index: idx }) => {
+        {exerciseGroups.map((group, groupIndex) => <section key={group.order_index ?? groupIndex} className={group.items.length > 1 ? "rounded-2xl border-2 border-violet-400/50 bg-violet-500/10 p-2.5 sm:p-4" : "space-y-2"}>{group.items.length > 1 && <div className="mb-2 flex items-center justify-between rounded-xl bg-violet-400/15 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-violet-200"><span>Superset · enchaîner ces exercices</span><span>{group.items[0].exercise.sets} séries communes</span></div>}<div className={group.items.length > 1 ? "overflow-x-auto pb-2 touch-pan-x" : ""}><div className={group.items.length > 1 ? "grid min-w-[32rem] grid-cols-2 gap-2 sm:gap-3" : "space-y-2"}>{group.items.map(({ exercise: ex, index: idx }) => {
           const exerciseFormat = getExerciseFormat(ex.name);
           const isSpecial = exerciseFormat !== "standard";
           const tabata = parseTabataDetails(ex.reps);
@@ -327,10 +327,10 @@ export default function WorkoutSessionPage() {
               </span>
             </div>
 
-            {exerciseFormat === "tabata" && tabata.description && <p className="whitespace-pre-wrap rounded-lg bg-fuchsia-400/10 p-2 text-sm leading-relaxed text-fuchsia-100">{tabata.description}</p>}
-            {isSpecial && exerciseFormat !== "tabata" && ex.reps && <p className={`whitespace-pre-wrap rounded-lg px-2.5 py-1.5 text-sm ${exerciseFormat === "wod" ? "bg-orange-400/10 text-orange-100" : "bg-cyan-400/10 text-cyan-100"}`}>{ex.reps}</p>}
+            {exerciseFormat === "tabata" && tabata.description && <p className="whitespace-pre-wrap rounded-lg bg-fuchsia-400/10 p-2 text-[15px] leading-relaxed text-fuchsia-100">{tabata.description}</p>}
+            {isSpecial && exerciseFormat !== "tabata" && ex.reps && <p className={`whitespace-pre-wrap rounded-lg px-2.5 py-1.5 text-[15px] ${exerciseFormat === "wod" ? "bg-orange-400/10 text-orange-100" : "bg-cyan-400/10 text-cyan-100"}`}>{ex.reps}</p>}
             {ex.coach_comment && (
-              <p className="whitespace-pre-wrap text-sm text-amber-300/90 bg-amber-400/10 px-2.5 py-1.5 rounded-lg border border-amber-400/20 italic">
+              <p className="whitespace-pre-wrap text-[15px] text-amber-300/90 bg-amber-400/10 px-2.5 py-1.5 rounded-lg border border-amber-400/20 italic">
                 💡 {ex.coach_comment}
               </p>
             )}
@@ -391,7 +391,7 @@ export default function WorkoutSessionPage() {
               </div>
             )}
           </div>
-        ); })}</div></section>)}
+        ); })}</div></div></section>)}
 
         {isStarted && (
           <div className="space-y-4 pt-4">
