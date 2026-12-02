@@ -145,7 +145,7 @@ export default function RoleNavigation({ role = "student" }) {
                 {item.date && <span className="mt-0.5 block text-xs text-slate-400">{new Date(item.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>}
               </Link>) : <p className="px-3 py-5 text-center text-sm text-slate-400">Aucune notification.</p>}
             </div>
-          </section>}}
+          </section>}
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
