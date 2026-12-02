@@ -23,7 +23,12 @@ function NewProgramForm() {
 
   const [loading, setLoading] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const hasUnsavedChangesRef = useRef(false);
   const formUrlRef = useRef(null);
+  const markUnsavedChanges = () => {
+    hasUnsavedChangesRef.current = true;
+    setHasUnsavedChanges(true);
+  };
   const [fetchingStudents, setFetchingStudents] = useState(true);
   const [students, setStudents] = useState([]);
 
@@ -39,16 +44,21 @@ function NewProgramForm() {
   ]);
 
   useEffect(() => {
-    if (!hasUnsavedChanges || loading) return undefined;
     formUrlRef.current = window.location.href;
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
-    const warnBeforeUnload = (event) => { event.preventDefault(); event.returnValue = ""; };
+    const warnBeforeUnload = (event) => {
+      if (!hasUnsavedChangesRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
     const warnBeforeBack = (event) => {
+      if (!hasUnsavedChangesRef.current || loading) return;
       if (!window.confirm(warning)) {
         event.stopImmediatePropagation();
         event.preventDefault();
         window.history.pushState({}, "", formUrlRef.current || window.location.href);
       } else {
+        hasUnsavedChangesRef.current = false;
         setHasUnsavedChanges(false);
       }
     };
@@ -58,7 +68,7 @@ function NewProgramForm() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, [hasUnsavedChanges, loading]);
+  }, [loading]);
 
   useEffect(() => {
     if (!sourceProgramId) return;
@@ -153,7 +163,7 @@ function NewProgramForm() {
   }, [selectedStudentId, selectedClientId, trackedMovements]);
 
   const handleStudentChange = (studentId) => {
-    setHasUnsavedChanges(true);
+    markUnsavedChanges();
     const isOffline = studentId.startsWith("offline:");
     const id = studentId.replace(/^(offline|account):/, "");
     const selectedChoice = students.find((student) => student.id === id);
@@ -163,7 +173,7 @@ function NewProgramForm() {
   };
 
   const handleAddExercise = () => {
-    setHasUnsavedChanges(true);
+    markUnsavedChanges();
     setExercises([
       ...exercises,
       { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
@@ -171,7 +181,7 @@ function NewProgramForm() {
   };
 
   const handleAddSupersetExercise = (index) => {
-    setHasUnsavedChanges(true);
+    markUnsavedChanges();
     const group = exercises[index].superset_group || `superset-${Date.now()}-${Math.random()}`;
     const updated = [...exercises];
     updated[index] = { ...updated[index], superset_group: group };
@@ -182,7 +192,7 @@ function NewProgramForm() {
 
   const handleRemoveExercise = (index) => {
     if (exercises.length === 1) return;
-    setHasUnsavedChanges(true);
+    markUnsavedChanges();
     const next = exercises.filter((_, i) => i !== index);
     const group = exercises[index].superset_group;
     if (group && next.filter((exercise) => exercise.superset_group === group).length === 1) {
@@ -194,14 +204,14 @@ function NewProgramForm() {
   const handleMoveExercise = (index, direction) => {
     const target = index + direction;
     if (target < 0 || target >= exercises.length) return;
-    setHasUnsavedChanges(true);
+    markUnsavedChanges();
     const updated = [...exercises];
     [updated[index], updated[target]] = [updated[target], updated[index]];
     setExercises(updated);
   };
 
   const handleExerciseChange = (index, field, value) => {
-    setHasUnsavedChanges(true);
+    markUnsavedChanges();
     const updated = [...exercises];
     const group = updated[index]?.superset_group;
     if (field === "sets" && group) {
@@ -279,6 +289,7 @@ function NewProgramForm() {
         throw new Error(`Erreur exercices: ${exoErr.message}`);
       }
 
+      hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
       router.push(`/coach/students/${selectedStudentId || selectedClientId}`);
     } catch (err) {
@@ -302,7 +313,13 @@ function NewProgramForm() {
       <Link
         href={selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach"}
         onClick={(event) => {
-          if (hasUnsavedChanges && !loading && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault();
+          if (hasUnsavedChangesRef.current && !loading) {
+            if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault();
+            else {
+              hasUnsavedChangesRef.current = false;
+              setHasUnsavedChanges(false);
+            }
+          }
         }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
       >
@@ -317,7 +334,7 @@ function NewProgramForm() {
         <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
       </div>
 
-      <form onSubmit={handleSubmit} onChangeCapture={() => setHasUnsavedChanges(true)} className="space-y-6">
+      <form onSubmit={handleSubmit} onChangeCapture={markUnsavedChanges} className="space-y-6">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div>
             <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">
