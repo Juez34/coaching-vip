@@ -468,7 +468,7 @@ function NewProgramForm() {
                       </div>
                       <ul className="space-y-1.5">{previousMovement.rows.slice(0, 5).map((row, historyIndex) => <li key={`${row.date}-${historyIndex}`} className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2">
                         <span className="font-bold text-white">{row.displayDate || "Date inconnue"}</span>{row.session ? <span className="text-slate-400"> · {row.session}</span> : null}
-                        <span className="block mt-0.5 text-slate-300">{row.sets || "—"} séries · {row.totalReps || "—"} reps{row.weights && row.weights !== "—" ? ` · ${row.weights} kg` : ""}</span>
+                        <span className="block mt-0.5 text-slate-300">{row.sets || "—"}{row.weights && row.weights !== "—" ? ` · ${row.weights} kg` : ""}</span>
                         {row.note && <span className="mt-0.5 block whitespace-pre-wrap text-slate-400">{row.note}</span>}
                       </li>)}</ul>
                     </div>}
