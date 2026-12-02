@@ -19,6 +19,7 @@ function EditProgramForm() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const editUrlRef = useRef(null);
   const [isLocked, setIsLocked] = useState(false);
+  const [isStudentCreated, setIsStudentCreated] = useState(false);
   const [title, setTitle] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
   const [studentId, setStudentId] = useState(null);
@@ -74,7 +75,8 @@ function EditProgramForm() {
 
       setTitle(program.title);
       setScheduledDate(localDateInputValue(program.scheduled_at));
-      setStudentId(program.student_id);
+      setStudentId(program.student_id || program.user_id || null);
+      setIsStudentCreated(Boolean(program.user_id));
       setClientId(program.coach_client_id || null);
 
       const { data: { user } } = await supabase.auth.getUser();
@@ -89,7 +91,7 @@ function EditProgramForm() {
       if (profilesError) throw profilesError;
       if (offlineError) throw offlineError;
       setStudents([...(profiles || []).map((student) => ({ ...student, choiceType: "account" })), ...(offline || []).map((student) => ({ ...student, choiceType: "offline" }))]);
-      setStudentRecords(profiles?.find((profile) => profile.id === program.student_id)?.personal_records || {});
+      setStudentRecords(profiles?.find((profile) => profile.id === (program.student_id || program.user_id))?.personal_records || {});
 
       // Tri des exercices par order_index ou id
       const sortedExercises = (program.exercises || []).sort(
@@ -188,14 +190,17 @@ function EditProgramForm() {
       setSaving(true);
 
       // 1. Mise à jour du titre du programme
+      const updateValues = {
+        title: title.trim(),
+        scheduled_at: scheduledDate ? new Date(`${scheduledDate}T12:00:00`).toISOString() : null,
+      };
+      if (!isStudentCreated) {
+        updateValues.student_id = studentId || null;
+        updateValues.coach_client_id = clientId || null;
+      }
       const { error: updateErr } = await supabase
         .from("programs")
-        .update({
-          title: title.trim(),
-          student_id: studentId || null,
-          coach_client_id: clientId || null,
-          scheduled_at: scheduledDate ? new Date(`${scheduledDate}T12:00:00`).toISOString() : null,
-        })
+        .update(updateValues)
         .eq("id", programId);
 
       if (updateErr) throw updateErr;
@@ -293,12 +298,18 @@ function EditProgramForm() {
       ) : (
       <form onSubmit={handleSubmit} onChangeCapture={() => setHasUnsavedChanges(true)} onClickCapture={(event) => { if (event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Attribuer à l&apos;élève</label>
-              <select value={clientId ? `offline:${clientId}` : studentId ? `account:${studentId}` : ""} onChange={(e) => handleStudentChange(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
-                {students.map((student) => <option key={`${student.choiceType}:${student.id}`} value={`${student.choiceType}:${student.id}`}>{student.full_name || student.email}{student.choiceType === "offline" ? " · sans compte" : ""}</option>)}
-              </select>
-            </div>
+            {isStudentCreated ? (
+              <div className="rounded-xl border border-violet-400/25 bg-violet-400/5 px-3.5 py-3 text-xs text-violet-100">
+                Séance libre créée par l&apos;élève{students.find((item) => item.id === (studentId || ""))?.full_name ? ` · ${students.find((item) => item.id === (studentId || ""))?.full_name}` : ""}. Le coach peut modifier son contenu et sa date tant qu&apos;elle n&apos;est pas réalisée.
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Attribuer à l&apos;élève</label>
+                <select value={clientId ? `offline:${clientId}` : studentId ? `account:${studentId}` : ""} onChange={(e) => handleStudentChange(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                  {students.map((student) => <option key={`${student.choiceType}:${student.id}`} value={`${student.choiceType}:${student.id}`}>{student.full_name || student.email}{student.choiceType === "offline" ? " · sans compte" : ""}</option>)}
+                </select>
+              </div>
+            )}
             {PERSONAL_RECORD_EXERCISES.some(({ key }) => hasPersonalRecord(getPersonalRecord(studentRecords, key))) && (
               <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3" aria-label="Records personnels de l’élève">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-300">Records personnels de l’élève</p>
