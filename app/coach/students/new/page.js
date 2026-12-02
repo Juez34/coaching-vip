@@ -23,7 +23,7 @@ export default function CreateOfflineStudentPage() {
     setSaving(true);
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) { router.replace("/login"); return; }
+      if (authError || !user) { router.replace("/"); return; }
       const { data, error: insertError } = await supabase.from("coach_clients").insert({
         coach_id: user.id,
         full_name: fullName.trim(),

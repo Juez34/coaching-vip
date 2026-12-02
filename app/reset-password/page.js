@@ -146,7 +146,7 @@ export default function ResetPasswordPage() {
             <Link href="/forgot-password" className="inline-block rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950 hover:bg-amber-300">Demander un nouveau lien</Link>
           </div>
         )}
-        <p className="mt-6 text-center text-sm"><Link href="/login" className="font-medium text-amber-400 hover:text-amber-300">Retour à la connexion</Link></p>
+        <p className="mt-6 text-center text-sm"><Link href="/" className="font-medium text-amber-400 hover:text-amber-300">Retour à la connexion</Link></p>
       </section>
     </main>
   );

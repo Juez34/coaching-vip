@@ -5,7 +5,7 @@ import { Dumbbell, ArrowRight, Lock, Mail, Phone, Eye, EyeOff } from "lucide-rea
 import { useRouter } from "next/navigation";
 import { isValidInternationalPhone, normalizeInternationalPhone } from "../lib/whatsapp";
 
-export default function AuthPanel() {
+export default function AuthPanel({ embedded = false }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -211,11 +211,12 @@ export default function AuthPanel() {
   };
 
   return (
-    <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl my-8">
-        <div className="flex flex-col items-center mb-6">
-          <img src="/logo.webp" alt="Coaching VIP" className="mb-3 max-h-28 w-auto object-contain" />
-          <h1 className="text-xl font-black text-white">COACHING VIP</h1>
-          <p className="text-xs text-slate-400 mt-1">
+    <div className={`w-full ${embedded ? "max-w-3xl border-slate-700/80 bg-slate-950/90 sm:p-7" : "max-w-md border-slate-800 bg-slate-900 p-6 my-8"} rounded-2xl border p-5 shadow-2xl backdrop-blur-xl`}>
+        <div className={`mb-6 flex flex-col ${embedded ? "items-start" : "items-center"}`}>
+          {embedded && <span className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffc0a6]">Votre espace</span>}
+          {!embedded && <img src="/logo.webp" alt="Coaching VIP" className="mb-3 max-h-28 w-auto object-contain" />}
+          <h1 className="text-xl font-black text-white">{embedded ? (isSignUp ? "Créer un compte" : "Connexion") : "COACHING VIP"}</h1>
+          <p className="mt-1 text-xs text-slate-400">
             {isSignUp ? `Création de compte (${role === 'coach' ? 'Coach' : 'Élève'})` : "Accède à ton espace personnel"}
           </p>
         </div>
@@ -233,7 +234,7 @@ export default function AuthPanel() {
                     type="button"
                     onClick={() => setRole("client")}
                     className={`py-2 text-xs font-bold rounded-xl border transition-all ${
-                      role === "client" ? "bg-amber-400 text-slate-950 border-amber-400" : "bg-slate-950 text-slate-400 border-slate-800"
+                      role === "client" ? "bg-[#e68c6b] text-slate-950 border-[#e68c6b]" : "bg-slate-950 text-slate-400 border-slate-800"
                     }`}
                   >
                     Élève
@@ -242,7 +243,7 @@ export default function AuthPanel() {
                     type="button"
                     onClick={() => setRole("coach")}
                     className={`py-2 text-xs font-bold rounded-xl border transition-all ${
-                      role === "coach" ? "bg-amber-400 text-slate-950 border-amber-400" : "bg-slate-950 text-slate-400 border-slate-800"
+                      role === "coach" ? "bg-[#e68c6b] text-slate-950 border-[#e68c6b]" : "bg-slate-950 text-slate-400 border-slate-800"
                     }`}
                   >
                     Coach
@@ -258,7 +259,7 @@ export default function AuthPanel() {
                     placeholder="Jean"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-[#e68c6b]"
                     required
                   />
                 </div>
@@ -269,7 +270,7 @@ export default function AuthPanel() {
                     placeholder="Dupont"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-[#e68c6b]"
                     required
                   />
                 </div>
@@ -284,7 +285,7 @@ export default function AuthPanel() {
                     placeholder="+33 6 12 34 56 78"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-9 pr-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-9 pr-3 text-sm text-white focus:outline-none focus:border-[#e68c6b]"
                     pattern="[+][1-9][0-9 .()-]{7,22}"
                     title="Indicatif du pays obligatoire, par exemple +33 6 12 34 56 78"
                     required
@@ -296,7 +297,7 @@ export default function AuthPanel() {
               {/* CHAMPS SPÉCIFIQUES ÉLÈVE AVEC DATE DE NAISSANCE */}
               {role === "client" && (
                 <div className="pt-2 border-t border-slate-800/60">
-                  <p className="text-[11px] font-bold uppercase text-amber-400/80 mb-2">Informations physiques (facultatif)</p>
+                  <p className="text-[11px] font-bold uppercase text-[#e68c6b]/80 mb-2">Informations physiques (facultatif)</p>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Né(e) le</label>
@@ -304,7 +305,7 @@ export default function AuthPanel() {
                         type="date"
                         value={birthDate}
                         onChange={(e) => setBirthDate(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2 text-[11px] text-white focus:outline-none focus:border-amber-400"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2 text-[11px] text-white focus:outline-none focus:border-[#e68c6b]"
                       />
                     </div>
                     <div>
@@ -317,7 +318,7 @@ export default function AuthPanel() {
                         placeholder="175"
                         value={height}
                         onChange={(e) => setHeight(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-[#e68c6b]"
                       />
                     </div>
                     <div>
@@ -330,7 +331,7 @@ export default function AuthPanel() {
                         placeholder="70"
                         value={weight}
                         onChange={(e) => setWeight(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-[#e68c6b]"
                       />
                     </div>
                   </div>
@@ -340,7 +341,7 @@ export default function AuthPanel() {
               {/* CHAMPS SPÉCIFIQUES COACH */}
               {role === "coach" && (
                 <div className="pt-2 border-t border-slate-800/60 space-y-3">
-                  <p className="text-[11px] font-bold uppercase text-amber-400/80">Profil Professionnel Coach</p>
+                  <p className="text-[11px] font-bold uppercase text-[#e68c6b]/80">Profil Professionnel Coach</p>
                   <div>
                     <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Domaines de compétence / Spécialités *</label>
                     <input
@@ -348,7 +349,7 @@ export default function AuthPanel() {
                       placeholder="Prise de masse, Perte de gras..."
                       value={specialties}
                       onChange={(e) => setSpecialties(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-xs text-white focus:outline-none focus:border-amber-400"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 px-3 text-xs text-white focus:outline-none focus:border-[#e68c6b]"
                       required
                     />
                   </div>
@@ -360,7 +361,7 @@ export default function AuthPanel() {
                         placeholder="BPJEPS, STAPS..."
                         value={certifications}
                         onChange={(e) => setCertifications(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-[#e68c6b]"
                       />
                     </div>
                     <div>
@@ -373,7 +374,7 @@ export default function AuthPanel() {
                         placeholder="5"
                         value={yearsExperience}
                         onChange={(e) => setYearsExperience(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-2.5 text-xs text-white focus:outline-none focus:border-[#e68c6b]"
                       />
                     </div>
                   </div>
@@ -384,7 +385,7 @@ export default function AuthPanel() {
                       rows={2}
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-amber-400 resize-none"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-[#e68c6b] resize-none"
                     />
                   </div>
                 </div>
@@ -402,7 +403,7 @@ export default function AuthPanel() {
                 value={email}
                 autoComplete="email"
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-9 pr-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-9 pr-3 text-sm text-white focus:outline-none focus:border-[#e68c6b]"
                 required
               />
             </div>
@@ -410,7 +411,7 @@ export default function AuthPanel() {
 
           {!isSignUp && (
             <div className="text-right -mt-2">
-              <a href="/forgot-password" className="text-xs text-amber-400 hover:text-amber-300 font-medium">
+              <a href="/forgot-password" className="text-xs text-[#e68c6b] hover:text-[#f2a080] font-medium">
                 Mot de passe oublié ?
               </a>
             </div>
@@ -425,7 +426,7 @@ export default function AuthPanel() {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-9 pr-11 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-9 pr-11 text-sm text-white focus:outline-none focus:border-[#e68c6b]"
                 autoComplete={isSignUp ? "new-password" : "current-password"}
                 minLength={isSignUp ? 8 : undefined}
                 required
@@ -433,7 +434,7 @@ export default function AuthPanel() {
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#e68c6b] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e68c6b] rounded"
                 aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                 aria-pressed={showPassword}
               >
@@ -452,7 +453,7 @@ export default function AuthPanel() {
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-9 pr-11 text-sm text-white focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-9 pr-11 text-sm text-white focus:outline-none focus:border-[#e68c6b]"
                   autoComplete="new-password"
                   minLength={8}
                   required
@@ -460,7 +461,7 @@ export default function AuthPanel() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((visible) => !visible)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#e68c6b] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e68c6b] rounded"
                   aria-label={showConfirmPassword ? "Masquer la confirmation du mot de passe" : "Afficher la confirmation du mot de passe"}
                   aria-pressed={showConfirmPassword}
                 >
@@ -478,7 +479,7 @@ export default function AuthPanel() {
                 id="terms"
                 checked={agreeTerms}
                 onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="mt-1 rounded bg-slate-950 border-slate-800 text-amber-400 focus:ring-amber-400"
+                className="mt-1 rounded bg-slate-950 border-slate-800 text-[#e68c6b] focus:ring-[#e68c6b]"
                 required
               />
               <label htmlFor="terms" className="text-xs text-slate-400 leading-tight">
@@ -490,7 +491,7 @@ export default function AuthPanel() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-black text-sm rounded-xl flex items-center justify-center gap-2 transition-all mt-6"
+            className="w-full py-3.5 bg-[#e68c6b] hover:bg-[#f2a080] disabled:opacity-50 text-slate-950 font-black text-sm rounded-xl flex items-center justify-center gap-2 transition-all mt-6"
           >
             <span>{loading ? "CHARGEMENT..." : isSignUp ? "S'INSCRIRE" : "SE CONNECTER"}</span>
             <ArrowRight className="w-4 h-4" />
@@ -501,7 +502,7 @@ export default function AuthPanel() {
           <button
             disabled={loading}
             onClick={() => { setIsSignUp(!isSignUp); setErrorMessage(""); setSuccessMessage(""); }}
-            className="text-xs text-slate-400 hover:text-amber-400 font-medium transition-colors"
+            className="text-xs text-slate-400 hover:text-[#e68c6b] font-medium transition-colors"
           >
             {isSignUp ? "Déjà un compte ? Se connecter" : "Pas encore de compte ? S'inscrire"}
           </button>

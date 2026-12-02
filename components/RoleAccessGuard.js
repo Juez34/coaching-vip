@@ -20,7 +20,7 @@ export default function RoleAccessGuard({ expectedRole, children }) {
     const { data: { user } = {}, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
 
@@ -53,7 +53,7 @@ export default function RoleAccessGuard({ expectedRole, children }) {
     runCheck();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
-        router.replace("/login");
+        router.replace("/");
       } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
         // Let Supabase finish its auth event before making another client request.
         window.setTimeout(runCheck, 0);
@@ -84,7 +84,7 @@ export default function RoleAccessGuard({ expectedRole, children }) {
         <div className="max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center">
           <p className="font-semibold text-white">Impossible de vérifier ton profil.</p>
           <p className="mt-2 text-sm text-slate-400">Actualise la page ou reconnecte-toi pour retrouver le bon espace.</p>
-          <button type="button" onClick={() => router.replace("/login")} className="mt-4 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">
+          <button type="button" onClick={() => router.replace("/")} className="mt-4 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">
             Aller à la connexion
           </button>
         </div>

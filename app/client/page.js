@@ -29,7 +29,7 @@ export default function ClientDashboardPage() {
       const { data: { user } } = await supabase.auth.getUser();
 
       if (!user) {
-        router.replace("/login");
+        router.replace("/");
         return;
       }
 

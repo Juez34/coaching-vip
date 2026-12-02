@@ -9,7 +9,7 @@ export default function ClientRequestsPage() {
   useEffect(() => {
     let active = true;
     supabase.auth.getUser().then(({ data, error }) => {
-      if (active && (error || !data?.user)) router.replace("/login");
+      if (active && (error || !data?.user)) router.replace("/");
     });
     return () => { active = false; };
   }, [router]);

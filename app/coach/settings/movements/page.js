@@ -24,7 +24,7 @@ export default function CoachMovementSettingsPage() {
     let active = true;
     async function load() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { window.location.assign("/login"); return; }
+      if (!user) { window.location.assign("/"); return; }
       const { data, error } = await supabase.from("profiles")
         .select("tracked_movements, tracked_movement_categories, tracked_movement_category_map")
         .eq("id", user.id).maybeSingle();

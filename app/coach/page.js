@@ -27,7 +27,7 @@ export default function CoachDashboardPage() {
       // 1. Vérification de l'utilisateur connecté
       const { data: { user }, error: authErr } = await supabase.auth.getUser();
       if (authErr || !user) {
-        router.replace("/login");
+        router.replace("/");
         return;
       }
 

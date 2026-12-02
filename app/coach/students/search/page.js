@@ -22,7 +22,7 @@ export default function FindStudentsPage() {
     setError("");
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData?.user) {
-      router.replace("/login");
+      router.replace("/");
       return;
     }
     setCurrentUserId(authData.user.id);

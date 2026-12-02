@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
           {error && <p role="alert" className="rounded-xl border border-red-900 bg-red-950/40 p-3 text-sm text-red-200">{error}</p>}
           <button type="submit" disabled={loading} className="w-full rounded-xl bg-amber-400 py-3 font-black text-slate-950 hover:bg-amber-300 disabled:opacity-50">{loading ? "ENVOI..." : "ENVOYER LE LIEN"}</button>
         </form>
-        <p className="mt-6 text-center text-sm"><Link href="/login" className="font-medium text-amber-400 hover:text-amber-300">Retour à la connexion</Link></p>
+        <p className="mt-6 text-center text-sm"><Link href="/" className="font-medium text-amber-400 hover:text-amber-300">Retour à la connexion</Link></p>
       </section>
     </main>
   );
