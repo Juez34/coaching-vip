@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { Plus, ArrowLeft, ArrowUp, ArrowDown, Loader2, Dumbbell, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
@@ -22,12 +22,33 @@ export default function ClientCreateWorkoutPage() {
   const [existingLogId, setExistingLogId] = useState(null);
   const [markAsCompleted, setMarkAsCompleted] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const editUrlRef = useRef(null);
 
   useEffect(() => {
     setSessionDate(localDateKey(new Date()) || "");
     const id = new URLSearchParams(window.location.search).get("edit");
     if (id) setEditId(id);
   }, []);
+
+  useEffect(() => {
+    if (!editId || !hasUnsavedChanges || loading) return undefined;
+    editUrlRef.current = window.location.href;
+    const warnBeforeUnload = (event) => { event.preventDefault(); event.returnValue = ""; };
+    const warnBeforeBack = (event) => {
+      if (!window.confirm("Tes modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        window.history.pushState({}, "", editUrlRef.current || window.location.href);
+      }
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    window.addEventListener("popstate", warnBeforeBack, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      window.removeEventListener("popstate", warnBeforeBack, true);
+    };
+  }, [editId, hasUnsavedChanges, loading]);
 
   useEffect(() => {
     if (!editId) return;
@@ -190,6 +211,7 @@ export default function ClientCreateWorkoutPage() {
         const { error } = await supabase.from("workout_logs").insert([{ program_id: programId, user_id: user.id, completed_at: sessionDate ? new Date(sessionDate + "T12:00:00").toISOString() : new Date().toISOString(), duration_seconds: 0, completed_sets: completedSets, actual_performances: actualPerformances, student_comment: coachNote.trim() || null, status: "completed" }]);
         if (error) throw error;
       }
+      setHasUnsavedChanges(false);
       alert(editId ? "Séance libre modifiée." : markAsCompleted ? "Séance libre enregistrée comme réalisée." : "Séance personnelle créée avec succès ! 💪");
       window.location.href = "/client";
     } catch (err) {
@@ -200,7 +222,7 @@ export default function ClientCreateWorkoutPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-2xl mx-auto pb-24">
       {/* Bouton de retour */}
-      <Link href="/client" className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6">
+      <Link href="/client" onClick={(event) => { if (editId && hasUnsavedChanges && !loading && !window.confirm("Tes modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault(); }} className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6">
         <ArrowLeft className="w-4 h-4" />
         <span>Retour à mes séances</span>
       </Link>
@@ -212,7 +234,7 @@ export default function ClientCreateWorkoutPage() {
         <h1 className="text-2xl sm:text-3xl font-black text-white mt-2">{editId ? "Modifier ma séance libre" : "Créer ma séance libre"}</h1>
       </div>
 
-      <form onSubmit={handleCreatePersonalWorkout} className="space-y-6">
+      <form onSubmit={handleCreatePersonalWorkout} onChangeCapture={() => { if (editId) setHasUnsavedChanges(true); }} onClickCapture={(event) => { if (editId && event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
         {/* Infos principales */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
           <div>

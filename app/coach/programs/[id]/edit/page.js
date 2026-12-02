@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { supabase } from "../../../../../lib/supabase";
 import { ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, AlertCircle } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +16,8 @@ function EditProgramForm() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const editUrlRef = useRef(null);
   const [isLocked, setIsLocked] = useState(false);
   const [title, setTitle] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
@@ -25,6 +27,25 @@ function EditProgramForm() {
   const [studentRecords, setStudentRecords] = useState({});
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || saving || isLocked) return undefined;
+    editUrlRef.current = window.location.href;
+    const warnBeforeUnload = (event) => { event.preventDefault(); event.returnValue = ""; };
+    const warnBeforeBack = (event) => {
+      if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        window.history.pushState({}, "", editUrlRef.current || window.location.href);
+      }
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    window.addEventListener("popstate", warnBeforeBack, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      window.removeEventListener("popstate", warnBeforeBack, true);
+    };
+  }, [hasUnsavedChanges, saving, isLocked]);
 
   async function fetchProgramData() {
     try {
@@ -218,6 +239,7 @@ function EditProgramForm() {
         if (insertErr) throw insertErr;
       }
 
+      setHasUnsavedChanges(false);
       router.refresh();
       router.push(`/coach/students/${studentId || clientId}`);
     } catch (err) {
@@ -240,6 +262,7 @@ function EditProgramForm() {
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-3xl mx-auto pb-24">
       <Link
         href={studentId ? `/coach/students/${studentId}` : "/coach"}
+        onClick={(event) => { if (hasUnsavedChanges && !saving && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault(); }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -268,7 +291,7 @@ function EditProgramForm() {
           </Link>
         </div>
       ) : (
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} onChangeCapture={() => setHasUnsavedChanges(true)} onClickCapture={(event) => { if (event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">Attribuer à l&apos;élève</label>
