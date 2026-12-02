@@ -332,7 +332,6 @@ export default function CoachStudentDetailPage() {
                     <div className="flex items-center gap-2">
                       <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
                     </div>
-                    </div>
                   </div>
 
                   {/* Résumé des exercices */}
