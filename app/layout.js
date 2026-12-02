@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Coaching VIP - Entraînement & Suivi Haut de Gamme",
+  title: "Coaching VIP",
   description: "Application de coaching sportif personnalisé",
   appleWebApp: {
     capable: true,
