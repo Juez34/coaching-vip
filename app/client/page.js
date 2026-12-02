@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus, Download, MessageCircle
+  Dumbbell, Play, CheckCircle2, Clock, Loader2, ChevronRight, User, Plus, Download, MessageCircle, Pencil, Trash2
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,7 +74,7 @@ export default function ClientDashboardPage() {
   };
 
   const removeFreeSession = async (programId) => {
-    if (!window.confirm("Supprimer cette séance libre ? Cette action est définitive.")) return;
+    if (!window.confirm("Supprimer cette séance libre ? Son historique et ses résultats seront aussi effacés.")) return;
     const { error } = await supabase.from("programs").delete().eq("id", programId).eq("user_id", userProfile?.id);
     if (error) { window.alert("La séance n’a pas pu être supprimée."); return; }
     setPrograms((items) => items.filter((item) => item.id !== programId));
@@ -82,20 +82,24 @@ export default function ClientDashboardPage() {
   };
 
   const calendarEvents = [
-    ...programs.filter((program) => program.scheduled_at && !workoutLogs.some((log) => log.program_id === program.id)).map((program) => ({
-      id: `program-${program.id}`,
-      programId: program.id,
-      title: program.title,
-      date: program.scheduled_at,
-      kind: "assigned",
-      exercises: program.exercises || [],
-      label: "Séance prévue le",
-      href: workoutLogs.some((log) => log.program_id === program.id)
-        ? `/client/history/${program.id}`
-        : `/client/workout/${program.id}`,
-    })),
+    ...programs.filter((program) => program.scheduled_at && !workoutLogs.some((log) => log.program_id === program.id)).map((program) => {
+      const isFreeSession = program.user_id === userProfile?.id;
+      return {
+        id: `program-${program.id}`,
+        programId: program.id,
+        title: program.title,
+        date: program.scheduled_at,
+        kind: "assigned",
+        exercises: program.exercises || [],
+        canDelete: isFreeSession,
+        editHref: isFreeSession ? `/client/create?edit=${program.id}` : null,
+        label: "Séance prévue le",
+        href: `/client/workout/${program.id}`,
+      };
+    }),
     ...workoutLogs.map((log) => {
       const program = programs.find((item) => item.id === log.program_id);
+      const isFreeSession = program?.user_id === userProfile?.id;
       return {
         id: `workout-${log.id}`,
         programId: log.program_id,
@@ -105,11 +109,18 @@ export default function ClientDashboardPage() {
         kind: "completed",
         coachReviewed: log.coach_reviewed,
         exercises: program?.exercises || [],
+        canDelete: Boolean(isFreeSession),
+        editHref: isFreeSession ? `/client/create?edit=${program.id}` : null,
         label: "Séance réalisée le",
         href: log.program_id ? `/client/history/${log.program_id}` : "/client",
       };
     }),
   ];
+  const handleCalendarDelete = (event, sessionEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    removeFreeSession(sessionEvent.programId);
+  };
   const todayKey = new Date().toLocaleDateString("sv-SE");
   const todaysProgram = programs.find((program) => program.scheduled_at && new Date(program.scheduled_at).toLocaleDateString("sv-SE") === todayKey && !workoutLogs.some((log) => log.program_id === program.id));
   const orderedPrograms = [...programs].sort((a, b) => {
@@ -183,7 +194,7 @@ export default function ClientDashboardPage() {
           sessionView === "calendar" ? (
             <>
               {programs.length === 0 && workoutLogs.length === 0 && <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-400">Aucun programme assigné pour le moment. Votre coach prépare votre séance !</div>}
-              <SessionCalendar events={calendarEvents} toolbar={sessionsToolbar} />
+              <SessionCalendar events={calendarEvents} onDelete={handleCalendarDelete} toolbar={sessionsToolbar} />
             </>
           ) : <div className="space-y-4">
             {orderedPrograms.map((prog) => {
@@ -246,7 +257,7 @@ export default function ClientDashboardPage() {
                 </Link>
                 {programLogs.map((log) => <Link key={log.id} href={`/client/history/${prog.id}/export?log=${log.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />PDF · {new Date(log.completed_at || log.created_at).toLocaleDateString("fr-FR")}</Link>)}
                 {!isDone && <Link href={`/client/history/${prog.id}/export`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
-                {prog.user_id === userProfile?.id && <div className="mt-2 flex gap-2"><Link href={`/client/create?edit=${prog.id}`} className="rounded-lg border border-sky-400/30 px-2.5 py-1.5 text-[10px] font-bold text-sky-300">Modifier ma séance</Link><button type="button" onClick={() => removeFreeSession(prog.id)} className="rounded-lg border border-rose-400/30 px-2.5 py-1.5 text-[10px] font-bold text-rose-300">Supprimer</button></div>}
+                {prog.user_id === userProfile?.id && <div className="mt-2 flex gap-2"><Link href={`/client/create?edit=${prog.id}`} title="Modifier ma séance" aria-label="Modifier ma séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/30 text-sky-300 hover:bg-sky-400/10"><Pencil className="h-3.5 w-3.5" /></Link><button type="button" onClick={() => removeFreeSession(prog.id)} title="Supprimer ma séance" aria-label="Supprimer ma séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/30 text-rose-300 hover:bg-rose-400/10"><Trash2 className="h-3.5 w-3.5" /></button></div>}
                 </div>
               );
             })}

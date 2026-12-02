@@ -32,6 +32,8 @@ export default function RoleNavigation({ role = "student" }) {
   const [signingOut, setSigningOut] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [notificationCount, setNotificationCount] = useState(0);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const menuRef = useRef(null);
   const router = useRouter();
   const items = ROLE_ITEMS[role] || ROLE_ITEMS.student;
@@ -47,14 +49,38 @@ export default function RoleNavigation({ role = "student" }) {
       setPendingCount((requests || []).filter((item) => item.receiver_id === user.id && item.status === "pending").length);
       if (role === "student") {
         const [{ data: programs }, { data: logs }] = await Promise.all([
-          supabase.from("programs").select("id").or("student_id.eq." + user.id + ",user_id.eq." + user.id),
+          supabase.from("programs").select("id,title,scheduled_at").or("student_id.eq." + user.id + ",user_id.eq." + user.id).order("scheduled_at", { ascending: true }).limit(50),
           supabase.from("workout_logs").select("program_id").eq("user_id", user.id).eq("status", "completed")
         ]);
         const completed = new Set((logs || []).map((item) => String(item.program_id)));
-        if (active) setNotificationCount((programs || []).filter((item) => !completed.has(String(item.id))).length);
+        const pending = (programs || []).filter((item) => !completed.has(String(item.id)));
+        if (active) {
+          setNotificationCount(pending.length);
+          setNotifications(pending.map((item) => ({ id: item.id, title: item.title || "Séance à réaliser", date: item.scheduled_at, href: "/client/workout/" + item.id })));
+        }
       } else if (role === "coach") {
-        const { count, error } = await supabase.from("workout_logs").select("id", { count: "exact", head: true }).eq("coach_reviewed", false);
-        if (active && !error) setNotificationCount(count || 0);
+        const [{ data: logs }, { count, error: countError }] = await Promise.all([
+          supabase.from("workout_logs").select("id,program_id,user_id,completed_at").eq("coach_reviewed", false).order("completed_at", { ascending: false }).limit(50),
+          supabase.from("workout_logs").select("id", { count: "exact", head: true }).eq("coach_reviewed", false)
+        ]);
+        const programIds = [...new Set((logs || []).map((item) => item.program_id).filter(Boolean))];
+        const userIds = [...new Set((logs || []).map((item) => item.user_id).filter(Boolean))];
+        const [{ data: programs }, { data: profiles }] = await Promise.all([
+          programIds.length ? supabase.from("programs").select("id,title").in("id", programIds) : Promise.resolve({ data: [] }),
+          userIds.length ? supabase.from("profiles").select("id,full_name").in("id", userIds) : Promise.resolve({ data: [] })
+        ]);
+        const byProgram = new Map((programs || []).map((item) => [String(item.id), item]));
+        const byProfile = new Map((profiles || []).map((item) => [String(item.id), item.full_name]));
+        if (active) {
+          if (!countError) setNotificationCount(count || 0);
+          setNotifications((logs || []).map((item) => ({
+            id: item.id,
+            title: byProgram.get(String(item.program_id))?.title || "Séance réalisée",
+            student: byProfile.get(String(item.user_id)) || "Élève",
+            date: item.completed_at,
+            href: "/coach/history/program/" + item.program_id
+          })));
+        }
       }
     };
     loadPendingCount();
@@ -70,10 +96,10 @@ export default function RoleNavigation({ role = "student" }) {
 
   useEffect(() => {
     const onPointerDown = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) setOpen(false);
+      if (menuRef.current && !menuRef.current.contains(event.target)) { setOpen(false); setNotificationsOpen(false); }
     };
     const onKeyDown = (event) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") { setOpen(false); setNotificationsOpen(false); }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -106,10 +132,20 @@ export default function RoleNavigation({ role = "student" }) {
         </Link>
 
         <div className="relative flex items-center gap-2" ref={menuRef}>
-          {role !== "admin" && <Link href={role === "coach" ? "/coach" : "/client"} aria-label={"Notifications (" + notificationCount + ")"} title={role === "coach" ? "Séances réalisées à relire" : "Séances à faire"} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
+          {role !== "admin" && <button type="button" onClick={() => { setNotificationsOpen((value) => !value); setOpen(false); }} aria-expanded={notificationsOpen} aria-label={"Notifications (" + notificationCount + ")"} title={role === "coach" ? "Séances réalisées à relire" : "Séances à faire"} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
             <Bell className="h-4 w-4" />
             {notificationCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-amber-400 px-1.5 py-0.5 text-center text-[10px] font-black text-slate-950">{notificationCount > 99 ? "99+" : notificationCount}</span>}
-          </Link>}
+          </button>}
+          {notificationsOpen && <section className="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl shadow-black/50" aria-label="Liste des notifications">
+            <div className="border-b border-slate-800 px-4 py-3"><p className="text-sm font-bold text-white">Notifications</p><p className="text-xs text-slate-400">{role === "coach" ? "Séances réalisées à relire" : "Séances à faire"}</p></div>
+            <div className="max-h-[70vh] overflow-y-auto p-2">
+              {notifications.length ? notifications.map((item) => <Link key={item.id} href={item.href} onClick={() => setNotificationsOpen(false)} className="block rounded-xl px-3 py-3 hover:bg-slate-800">
+                <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
+                {role === "coach" && <span className="mt-0.5 block text-xs text-amber-300">{item.student} · à relire</span>}
+                {item.date && <span className="mt-0.5 block text-xs text-slate-400">{new Date(item.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>}
+              </Link>) : <p className="px-3 py-5 text-center text-sm text-slate-400">Aucune notification.</p>}
+            </div>
+          </section>}
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}

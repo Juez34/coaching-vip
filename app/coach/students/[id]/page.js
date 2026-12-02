@@ -84,21 +84,25 @@ export default function CoachStudentDetailPage() {
   }, [studentId]);
 
   const calendarEvents = [
-    ...programs.filter((program) => program.scheduled_at && !logs.some((log) => log.program_id === program.id)).map((program) => ({
-      id: `program-${program.id}`,
-      title: program.title,
-      date: program.scheduled_at,
-      kind: "assigned",
-      programId: program.id,
-      studentId,
-      exercises: program.exercises || [],
-      label: "Séance prévue le",
-      href: logs.some((log) => log.program_id === program.id)
-        ? `/coach/history/program/${program.id}`
-        : `/coach/programs/${program.id}/edit`,
-    })),
+    ...programs.filter((program) => program.scheduled_at && !logs.some((log) => log.program_id === program.id)).map((program) => {
+      const coachOwnsProgram = !program.user_id && Boolean(program.coach_id || program.coach_client_id);
+      return {
+        id: `program-${program.id}`,
+        title: program.title,
+        date: program.scheduled_at,
+        kind: "assigned",
+        programId: program.id,
+        studentId,
+        exercises: program.exercises || [],
+        canDelete: coachOwnsProgram,
+        editHref: coachOwnsProgram ? `/coach/programs/${program.id}/edit` : null,
+        label: "Séance prévue le",
+        href: `/coach/programs/${program.id}/edit`,
+      };
+    }),
     ...logs.map((log) => {
       const program = programs.find((item) => item.id === log.program_id);
+      const coachOwnsProgram = program && !program.user_id && Boolean(program.coach_id || program.coach_client_id);
       return {
         id: `workout-${log.id}`,
         title: program?.title || "Séance libre",
@@ -107,6 +111,7 @@ export default function CoachStudentDetailPage() {
         programId: log.program_id,
         studentId,
         exercises: program?.exercises || [],
+        canDelete: Boolean(coachOwnsProgram),
         coachReviewed: log.coach_reviewed,
         log,
         label: "Séance réalisée le",
@@ -135,7 +140,11 @@ export default function CoachStudentDetailPage() {
     e.preventDefault();
     e.stopPropagation(); // Évite de déclencher la redirection de la carte
 
-    if (!confirm("Es-tu sûr de vouloir supprimer cette séance ?")) return;
+    const sessionLogs = logs.filter((log) => log.program_id === programId);
+    const confirmation = sessionLogs.length
+      ? "Cette séance a déjà des résultats. La supprimer effacera aussi son historique de réalisation. Continuer ?"
+      : "Supprimer définitivement cette séance ?";
+    if (!window.confirm(confirmation)) return;
 
     try {
       const { error } = await supabase
@@ -145,11 +154,14 @@ export default function CoachStudentDetailPage() {
 
       if (error) throw error;
       setPrograms((prev) => prev.filter((p) => p.id !== programId));
+      setLogs((prev) => prev.filter((log) => log.program_id !== programId));
     } catch (err) {
       console.error("Erreur suppression séance :", err);
       alert("Impossible de supprimer cette séance.");
     }
   };
+
+  const handleCalendarDelete = (event, sessionEvent) => handleDeleteProgram(event, sessionEvent.programId);
 
   const handleDuplicateSession = (event) => {
     const date = localDateKey(event.date);
@@ -266,7 +278,7 @@ export default function CoachStudentDetailPage() {
           sessionView === "calendar" ? (
             <>
               {programs.length === 0 && logs.length === 0 && <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-400">Aucune séance attribuée à cet élève pour le moment.</div>}
-              <SessionCalendar events={calendarEvents} isCoach onSelectedDateChange={setSelectedCalendarDate} onDuplicate={handleDuplicateSession} toolbar={sessionsToolbar} />
+              <SessionCalendar events={calendarEvents} isCoach onSelectedDateChange={setSelectedCalendarDate} onDuplicate={handleDuplicateSession} onDelete={handleCalendarDelete} toolbar={sessionsToolbar} />
             </>
           ) : <div className="space-y-4">
             {orderedPrograms.map((prog) => {
@@ -276,6 +288,7 @@ export default function CoachStudentDetailPage() {
               
               // Détecter s'il existe au moins un log non révisé par le coach
               const hasUnreviewedLog = programLogs.some((l) => !l.coach_reviewed);
+              const canManageProgram = !prog.user_id && Boolean(prog.coach_id || prog.coach_client_id);
 
               const exercisesList = prog.exercises || [];
               const targetUrl = isDone || prog.user_id === studentId
@@ -316,17 +329,7 @@ export default function CoachStudentDetailPage() {
                       </p>
                     </div>
 
-                    {/* Actions contextuelles */}
                     <div className="flex items-center gap-2">
-                      {!isDone && (
-                        <button
-                          onClick={(e) => handleDeleteProgram(e, prog.id)}
-                          className="p-2 text-slate-500 hover:text-rose-400 bg-slate-950 hover:bg-slate-850 border border-slate-800 rounded-xl transition-colors"
-                          title="Supprimer la séance"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
                       <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
                     </div>
                   </div>
@@ -351,6 +354,10 @@ export default function CoachStudentDetailPage() {
                     </div>
                   )}
                 </Link>
+                {canManageProgram && <div className="flex gap-2">
+                  {!isDone && <button type="button" onClick={() => router.push("/coach/programs/" + prog.id + "/edit")} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/30 text-sky-300 hover:bg-sky-400/10" title="Modifier la séance" aria-label="Modifier la séance"><Pencil className="w-4 h-4" /></button>}
+                  <button type="button" onClick={(event) => handleDeleteProgram(event, prog.id)} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-400/30 text-rose-300 hover:bg-rose-400/10" title="Supprimer la séance" aria-label="Supprimer la séance"><Trash2 className="w-4 h-4" /></button>
+                </div>}
                 <Link href={`/coach/new-program?source=${prog.id}&${student?.is_offline_client ? "client" : "student"}=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">
                   <Copy className="w-3.5 h-3.5" /> Dupliquer la séance
                 </Link>
