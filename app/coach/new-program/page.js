@@ -72,11 +72,20 @@ function NewProgramForm() {
         router.push(pendingNavigation);
         return;
       }
-      if (!hasUnsavedChangesRef.current || loading || !guardHistoryEntryRef.current) return;
+      if (!hasUnsavedChangesRef.current || !guardHistoryEntryRef.current) return;
 
       // The extra same-URL history entry keeps the form mounted while the
       // confirmation is shown. Back has only popped that guard entry so far.
       guardHistoryEntryRef.current = false;
+      if (loading) {
+        window.history.pushState(
+          { ...(event.state || {}), __coachingVipUnsavedGuard: true },
+          "",
+          formUrlRef.current || window.location.href
+        );
+        guardHistoryEntryRef.current = true;
+        return;
+      }
       if (!window.confirm(warning)) {
         window.history.pushState(
           { ...(event.state || {}), __coachingVipUnsavedGuard: true },
@@ -351,9 +360,9 @@ function NewProgramForm() {
       <Link
         href={selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach"}
         onClick={(event) => {
-          if (!hasUnsavedChangesRef.current || loading) return;
+          if (!hasUnsavedChangesRef.current) return;
           event.preventDefault();
-          if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
+          if (loading || !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
             const destination = event.currentTarget.getAttribute("href");
           if (guardHistoryEntryRef.current) {
