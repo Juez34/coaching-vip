@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react";
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
 import { 
@@ -56,7 +56,7 @@ function NewProgramForm() {
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
     const warnBeforeUnload = (event) => {
@@ -67,6 +67,7 @@ function NewProgramForm() {
     const warnBeforeBack = (event) => {
       const pendingNavigation = pendingGuardNavigationRef.current;
       if (pendingNavigation) {
+        event.stopImmediatePropagation();
         pendingGuardNavigationRef.current = null;
         guardHistoryEntryRef.current = false;
         router.push(pendingNavigation);
@@ -78,6 +79,7 @@ function NewProgramForm() {
       // confirmation is shown. Back has only popped that guard entry so far.
       guardHistoryEntryRef.current = false;
       if (loading) {
+        event.stopImmediatePropagation();
         window.history.pushState(
           { ...(event.state || {}), __coachingVipUnsavedGuard: true },
           "",
@@ -87,6 +89,7 @@ function NewProgramForm() {
         return;
       }
       if (!window.confirm(warning)) {
+        event.stopImmediatePropagation();
         window.history.pushState(
           { ...(event.state || {}), __coachingVipUnsavedGuard: true },
           "",
@@ -96,6 +99,7 @@ function NewProgramForm() {
         return;
       }
 
+      event.stopImmediatePropagation();
       hasUnsavedChangesRef.current = false;
       window.history.back();
     };
@@ -562,9 +566,20 @@ function NewProgramForm() {
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                   />
                   {personalRecord && (
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-                      <span className="text-slate-400">Record : {personalRecord.weight && `${personalRecord.weight} kg`}{personalRecord.weight && personalRecord.reps && " · "}{personalRecord.reps && `${personalRecord.reps} reps`}</span>
-                      {personalRecord.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(personalRecord.weight))} className="font-bold text-amber-300 hover:text-amber-200">Utiliser ce poids</button>}
+                    <div className="mt-1.5 space-y-2 text-[10px]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="text-slate-400">Record : {personalRecord.weight && `${personalRecord.weight} kg`}{personalRecord.weight && personalRecord.reps && " · "}{personalRecord.reps && `${personalRecord.reps} reps`}</span>
+                        {personalRecord.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(personalRecord.weight))} className="font-bold text-amber-300 hover:text-amber-200">Utiliser le record</button>}
+                      </div>
+                      {Number.isFinite(Number.parseFloat(String(personalRecord.weight || "").replace(",", "."))) && Number.parseFloat(String(personalRecord.weight || "").replace(",", ".")) > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="mr-1 text-slate-500">Pourcentage du record :</span>
+                          {[60, 70, 80, 90].map((percentage) => {
+                            const targetWeight = Number((Number.parseFloat(String(personalRecord.weight).replace(",", ".")) * percentage / 100).toFixed(1));
+                            return <button key={percentage} type="button" onClick={() => handleExerciseChange(index, "target_weight", String(targetWeight))} className="rounded-lg border border-amber-400/20 bg-amber-400/5 px-2 py-1 font-bold text-amber-200 transition hover:border-amber-300/50 hover:bg-amber-400/15" title={`${percentage}% du record de ${personalRecord.weight} kg = ${targetWeight} kg`}>{percentage}% · {targetWeight} kg</button>;
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>}
