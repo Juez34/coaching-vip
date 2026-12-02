@@ -19,7 +19,6 @@ export default function ClientCreateWorkoutPage() {
   ]);
   const [loading, setLoading] = useState(false);
   const [editId, setEditId] = useState(null);
-  const [existingLogId, setExistingLogId] = useState(null);
   const [isLocked, setIsLocked] = useState(false);
   const [markAsCompleted, setMarkAsCompleted] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
@@ -73,7 +72,6 @@ export default function ClientCreateWorkoutPage() {
         setSelectedCoachIds(program.visible_coach_ids || []);
         setExercises(source.length ? source.map((exercise) => ({ id: exercise.id, name: exercise.name || "", sets: Number(exercise.sets) || 4, reps: exercise.reps || "10-12", target_weight: exercise.target_weight || "", coach_comment: exercise.coach_comment || "", superset_group: counts[exercise.order_index] > 1 ? "group-" + exercise.order_index : null })) : [{ name: "", sets: 4, reps: "10-12", target_weight: "20kg", coach_comment: "", superset_group: null }]);
         const existingLog = logs?.[0]?.id || null;
-        setExistingLogId(existingLog);
         setIsLocked(Boolean(existingLog));
         setMarkAsCompleted(Boolean(existingLog));
       } catch (error) {
@@ -204,10 +202,7 @@ export default function ClientCreateWorkoutPage() {
         if (error) throw error;
         savedExercises = data || [];
       }
-      if (existingLogId) {
-        const { error } = await supabase.from("workout_logs").update({ student_comment: coachNote.trim() || null }).eq("id", existingLogId).eq("user_id", user.id);
-        if (error) throw error;
-      } else if (markAsCompleted) {
+      if (markAsCompleted) {
         const completedSets = {};
         const actualPerformances = savedExercises.map((exercise) => {
           const sets = Array.from({ length: Math.max(1, Number(exercise.sets) || 1) }, (_, index) => {
@@ -244,7 +239,7 @@ export default function ClientCreateWorkoutPage() {
       </div>
 
       <form onSubmit={handleCreatePersonalWorkout} onChangeCapture={() => { if (editId) setHasUnsavedChanges(true); }} onClickCapture={(event) => { if (editId && event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
-        <fieldset disabled={isLocked} className="space-y-6 disabled:opacity-60">
+        <fieldset disabled={isLocked || loadingExisting} className="space-y-6 disabled:opacity-60">
         {/* Infos principales */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
           <div>
@@ -274,7 +269,7 @@ export default function ClientCreateWorkoutPage() {
             <DatePickerField id="free-session-date" label="Date de la séance" value={sessionDate} onChange={setSessionDate} placeholder="Choisir une date" />
             <p className="mt-1.5 text-[11px] text-slate-500">La date du jour est proposée par défaut. Modifie-la si tu saisis une séance après l’avoir réalisée.</p>
           </div>
-          {existingLogId ? <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300">Cette séance est déjà enregistrée comme réalisée. Tes notes peuvent encore être modifiées.</div> : <label className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300"><input type="checkbox" checked={markAsCompleted} onChange={(event) => setMarkAsCompleted(event.target.checked)} className="mt-0.5 accent-amber-400" /><span><strong className="text-white">Séance déjà réalisée</strong><span className="mt-1 block text-[11px] text-slate-500">À cocher pour enregistrer directement cette séance dans ton historique, sans lancer le chronomètre.</span></span></label>}
+          <label className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300"><input type="checkbox" checked={markAsCompleted} onChange={(event) => setMarkAsCompleted(event.target.checked)} className="mt-0.5 accent-amber-400" /><span><strong className="text-white">Séance déjà réalisée</strong><span className="mt-1 block text-[11px] text-slate-500">À cocher pour enregistrer directement cette séance dans ton historique, sans lancer le chronomètre.</span></span></label>
         </div>
 
         {/* Liste des exercices */}
