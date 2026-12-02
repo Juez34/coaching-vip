@@ -169,7 +169,7 @@ function NewProgramForm() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        router.replace("/login");
+        router.replace("/");
         return;
       }
 

@@ -118,7 +118,7 @@ export default function RoleNavigation({ role = "student" }) {
       return;
     }
     setOpen(false);
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   };
 

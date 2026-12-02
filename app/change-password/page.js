@@ -23,14 +23,14 @@ export default function ChangePasswordPage() {
     supabase.auth.getUser().then(({ data, error: authError }) => {
       if (!active) return;
       if (authError || !data.user) {
-        router.replace("/login");
+        router.replace("/");
         return;
       }
       setSignedIn(true);
       setChecking(false);
     }).catch(() => {
       if (!active) return;
-      router.replace("/login");
+      router.replace("/");
     });
     return () => { active = false; };
   }, [router]);

@@ -57,7 +57,7 @@ export default function ClientCreateWorkoutPage() {
       setLoadingExisting(true);
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { window.location.assign("/login"); return; }
+        if (!user) { window.location.assign("/"); return; }
         const { data: program, error } = await supabase.from("programs").select("*, exercises(*)").eq("id", editId).eq("user_id", user.id).maybeSingle();
         if (error) throw error;
         if (!program) throw new Error("Cette séance libre ne vous appartient pas ou n’existe plus.");
@@ -155,7 +155,7 @@ export default function ClientCreateWorkoutPage() {
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return (window.location.href = "/login");
+      if (!user) return (window.location.href = "/");
       if (editId) {
         const { data: latestLogs, error: latestLogsError } = await supabase.from("workout_logs").select("id").eq("program_id", editId).eq("user_id", user.id).limit(1);
         if (latestLogsError) throw latestLogsError;
