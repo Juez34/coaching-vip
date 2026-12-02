@@ -22,12 +22,25 @@ function NewProgramForm() {
   const initialScheduledDate = localDateInputValue(searchParams.get("date"));
 
   const [loading, setLoading] = useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const hasUnsavedChangesRef = useRef(false);
+  const guardHistoryEntryRef = useRef(false);
+  const pendingGuardNavigationRef = useRef(null);
   const formUrlRef = useRef(null);
+  const [showStudentProgress, setShowStudentProgress] = useState(false);
+  const [progressMovementSearch, setProgressMovementSearch] = useState("");
+  const [trackedMovements, setTrackedMovements] = useState([]);
+  const [movementCategoryMap, setMovementCategoryMap] = useState({});
   const markUnsavedChanges = () => {
+    if (!hasUnsavedChangesRef.current) {
+      formUrlRef.current = window.location.href;
+      window.history.pushState(
+        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
+        "",
+        formUrlRef.current
+      );
+      guardHistoryEntryRef.current = true;
+    }
     hasUnsavedChangesRef.current = true;
-    setHasUnsavedChanges(true);
   };
   const [fetchingStudents, setFetchingStudents] = useState(true);
   const [students, setStudents] = useState([]);
@@ -39,7 +52,6 @@ function NewProgramForm() {
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [movementHistory, setMovementHistory] = useState({});
   const [openMovementHistory, setOpenMovementHistory] = useState(null);
-  const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
@@ -53,15 +65,39 @@ function NewProgramForm() {
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
-      if (!hasUnsavedChangesRef.current || loading) return;
-      if (!window.confirm(warning)) {
-        event.stopImmediatePropagation();
-        event.preventDefault();
-        window.history.pushState({}, "", formUrlRef.current || window.location.href);
-      } else {
-        hasUnsavedChangesRef.current = false;
-        setHasUnsavedChanges(false);
+      const pendingNavigation = pendingGuardNavigationRef.current;
+      if (pendingNavigation) {
+        pendingGuardNavigationRef.current = null;
+        guardHistoryEntryRef.current = false;
+        router.push(pendingNavigation);
+        return;
       }
+      if (!hasUnsavedChangesRef.current || !guardHistoryEntryRef.current) return;
+
+      // The extra same-URL history entry keeps the form mounted while the
+      // confirmation is shown. Back has only popped that guard entry so far.
+      guardHistoryEntryRef.current = false;
+      if (loading) {
+        window.history.pushState(
+          { ...(event.state || {}), __coachingVipUnsavedGuard: true },
+          "",
+          formUrlRef.current || window.location.href
+        );
+        guardHistoryEntryRef.current = true;
+        return;
+      }
+      if (!window.confirm(warning)) {
+        window.history.pushState(
+          { ...(event.state || {}), __coachingVipUnsavedGuard: true },
+          "",
+          formUrlRef.current || window.location.href
+        );
+        guardHistoryEntryRef.current = true;
+        return;
+      }
+
+      hasUnsavedChangesRef.current = false;
+      window.history.back();
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
     window.addEventListener("popstate", warnBeforeBack, true);
@@ -69,7 +105,7 @@ function NewProgramForm() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, [loading]);
+  }, [loading, router]);
 
   useEffect(() => {
     if (!sourceProgramId) return;
@@ -97,8 +133,10 @@ function NewProgramForm() {
         return;
       }
 
-      const { data: coachSettings } = await supabase.from("profiles").select("tracked_movements").eq("id", user.id).maybeSingle();
+      const { data: coachSettings } = await supabase.from("profiles").select("tracked_movements, tracked_movement_category_map").eq("id", user.id).maybeSingle();
       setTrackedMovements(coachSettings?.tracked_movements || []);
+      const savedCategoryMap = coachSettings?.tracked_movement_category_map;
+      setMovementCategoryMap(savedCategoryMap && typeof savedCategoryMap === "object" && !Array.isArray(savedCategoryMap) ? savedCategoryMap : {});
 
       const { data: assignments, error: assignErr } = await supabase
         .from("student_coaches")
@@ -139,10 +177,11 @@ function NewProgramForm() {
   }, []);
 
   useEffect(() => {
-    if (!selectedStudentId || selectedClientId) {
+    if (!selectedStudentId) {
       setMovementHistory({});
       return undefined;
     }
+    setMovementHistory({});
     let active = true;
     async function loadMovementHistory() {
       const { data, error } = await supabase
@@ -291,8 +330,13 @@ function NewProgramForm() {
       }
 
       hasUnsavedChangesRef.current = false;
-      setHasUnsavedChanges(false);
-      router.push(`/coach/students/${selectedStudentId || selectedClientId}`);
+      const destination = `/coach/students/${selectedStudentId || selectedClientId}`;
+      if (guardHistoryEntryRef.current) {
+        pendingGuardNavigationRef.current = destination;
+        window.history.back();
+      } else {
+        router.push(destination);
+      }
     } catch (err) {
       console.error("Erreur soumission :", err);
       alert(err.message || "Erreur lors de la création de la séance.");
@@ -310,16 +354,22 @@ function NewProgramForm() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-3xl mx-auto pb-24">
+    <div className={`min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 pb-24 mx-auto ${showStudentProgress ? "max-w-[1600px]" : "max-w-3xl"}`}>
+      <div className={showStudentProgress ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]" : ""}>
+      <div className={showStudentProgress ? "min-w-0" : ""}>
       <Link
         href={selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach"}
         onClick={(event) => {
-          if (hasUnsavedChangesRef.current && !loading) {
-            if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault();
-            else {
-              hasUnsavedChangesRef.current = false;
-              setHasUnsavedChanges(false);
-            }
+          if (!hasUnsavedChangesRef.current) return;
+          event.preventDefault();
+          if (loading || !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
+          hasUnsavedChangesRef.current = false;
+            const destination = event.currentTarget.getAttribute("href");
+          if (guardHistoryEntryRef.current) {
+            pendingGuardNavigationRef.current = destination;
+            window.history.back();
+          } else {
+            router.push(destination);
           }
         }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
@@ -328,11 +378,16 @@ function NewProgramForm() {
         <span>Retour au dossier élève</span>
       </Link>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl mb-8">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
-          {sourceProgramId ? "Dupliquer une séance" : "Nouveau Programme"}
-        </span>
-        <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
+      <div className="vip-calendar-shell mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 p-5 sm:p-6">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">
+            {sourceProgramId ? "Dupliquer une séance" : "Nouveau Programme"}
+          </span>
+          <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
+        </div>
+        <button type="button" onClick={() => setShowStudentProgress((current) => !current)} aria-pressed={showStudentProgress} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showStudentProgress ? "border-amber-300/50 bg-amber-400/15 text-amber-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/40 hover:text-amber-200"}`}>
+          <History className="h-4 w-4" />{showStudentProgress ? "Masquer le suivi élève" : "Afficher le suivi élève"}
+        </button>
       </div>
 
       <form onSubmit={handleSubmit} onChangeCapture={markUnsavedChanges} className="space-y-6">
@@ -557,6 +612,60 @@ function NewProgramForm() {
           )}
         </button>
       </form>
+      </div>
+      {showStudentProgress && (
+        <aside className="vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          <header className="mb-4 border-b border-slate-700/70 pb-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Suivi en parallèle</p>
+            <h2 className="mt-1 text-lg font-black text-white">{students.find((student) => student.id === (selectedClientId || selectedStudentId))?.full_name || "Élève sélectionné"}</h2>
+            <p className="mt-1 text-[11px] text-slate-400">Recherchez un mouvement pour consulter ses dernières performances sans quitter la séance.</p>
+          </header>
+          <label className="mb-2 block text-[10px] font-bold uppercase tracking-wide text-slate-400">Rechercher un mouvement</label>
+          <MovementPicker
+            value={progressMovementSearch}
+            onChange={setProgressMovementSearch}
+            movements={trackedMovements}
+            placeholder="Nom du mouvement"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-white"
+          />
+          <div className="mt-4 space-y-4">
+            {trackedMovements.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Le catalogue coach ne contient pas encore de mouvements.</p>
+            ) : (
+              Object.entries(
+                trackedMovements
+                  .filter((movement) => !normalizeMovementName(progressMovementSearch) || normalizeMovementName(movement).includes(normalizeMovementName(progressMovementSearch)))
+                  .reduce((groups, movement) => {
+                    const mapEntry = Object.entries(movementCategoryMap).find(([name]) => normalizeMovementName(name) === normalizeMovementName(movement));
+                    const category = mapEntry?.[1] || "Non classés";
+                    if (!groups[category]) groups[category] = [];
+                    groups[category].push(movement);
+                    return groups;
+                  }, {})
+              ).map(([category, categoryMovements]) => (
+                <section key={category} className="space-y-2">
+                  <h3 className="rounded-lg border border-violet-400/20 bg-violet-400/5 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-violet-200">{category}</h3>
+                  {categoryMovements.map((movement) => {
+                    const history = movementHistory[normalizeMovementName(movement)];
+                    return (
+                      <details key={movement} className="rounded-xl border border-slate-700/80 bg-slate-950/60">
+                        <summary className="cursor-pointer list-none rounded-xl px-3 py-2.5 text-xs font-bold text-white hover:bg-white/5">{movement}<span className="float-right text-[10px] font-medium text-slate-400">{history?.rows?.length || 0} séances</span></summary>
+                        {history?.rows?.length ? (
+                          <div className="space-y-2 border-t border-slate-800 px-3 py-3">
+                            {history.maxWeight !== null && <p className="text-[10px] font-bold text-amber-300">Charge max saisie · {history.maxWeight} kg</p>}
+                            <ul className="space-y-1.5">{history.rows.slice(0, 5).map((row, index) => <li key={row.date + "-" + index} className="rounded-lg bg-slate-900/80 px-2.5 py-2 text-[10px] text-slate-300"><strong className="text-white">{row.displayDate || "Date inconnue"}</strong>{row.session ? " · " + row.session : ""}<span className="mt-0.5 block">{row.sets || "—"}{row.weights && row.weights !== "—" ? " · " + row.weights + " kg" : ""}</span>{row.note && <span className="mt-0.5 block whitespace-pre-wrap text-slate-400">{row.note}</span>}</li>)}</ul>
+                          </div>
+                        ) : <p className="border-t border-slate-800 px-3 py-3 text-[10px] text-slate-500">Aucun historique de séance disponible pour ce mouvement.</p>}
+                      </details>
+                    );
+                  })}
+                </section>
+              ))
+            )}
+          </div>
+        </aside>
+      )}
+      </div>
     </div>
   );
 }
