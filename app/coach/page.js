@@ -7,6 +7,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getWhatsAppUrl } from "../../lib/whatsapp";
+import Avatar from "../../components/Avatar";
 
 export default function CoachDashboardPage() {
   const router = useRouter();
@@ -159,9 +160,7 @@ export default function CoachDashboardPage() {
                 <Link href={`/coach/students/${student.id}`} className="block">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-300/20 bg-slate-950/55 text-sm font-black text-amber-300 transition group-hover:bg-slate-950/70">
-                        {student.full_name ? student.full_name.charAt(0).toUpperCase() : "E"}
-                      </div>
+                      <Avatar url={student.avatar_url} name={student.full_name || "Élève"} size="md" />
                       <div className="min-w-0">
                         <h3 className="truncate text-sm font-bold text-white transition-colors group-hover:text-amber-300">
                           {student.full_name || "Élève sans nom"}
