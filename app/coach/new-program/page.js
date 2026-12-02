@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
 import { 
@@ -22,6 +22,8 @@ function NewProgramForm() {
   const initialScheduledDate = localDateInputValue(searchParams.get("date"));
 
   const [loading, setLoading] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const formUrlRef = useRef(null);
   const [fetchingStudents, setFetchingStudents] = useState(true);
   const [students, setStudents] = useState([]);
 
@@ -35,6 +37,28 @@ function NewProgramForm() {
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
   ]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || loading) return undefined;
+    formUrlRef.current = window.location.href;
+    const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
+    const warnBeforeUnload = (event) => { event.preventDefault(); event.returnValue = ""; };
+    const warnBeforeBack = (event) => {
+      if (!window.confirm(warning)) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        window.history.pushState({}, "", formUrlRef.current || window.location.href);
+      } else {
+        setHasUnsavedChanges(false);
+      }
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    window.addEventListener("popstate", warnBeforeBack, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      window.removeEventListener("popstate", warnBeforeBack, true);
+    };
+  }, [hasUnsavedChanges, loading]);
 
   useEffect(() => {
     if (!sourceProgramId) return;
@@ -129,6 +153,7 @@ function NewProgramForm() {
   }, [selectedStudentId, selectedClientId, trackedMovements]);
 
   const handleStudentChange = (studentId) => {
+    setHasUnsavedChanges(true);
     const isOffline = studentId.startsWith("offline:");
     const id = studentId.replace(/^(offline|account):/, "");
     const selectedChoice = students.find((student) => student.id === id);
@@ -138,6 +163,7 @@ function NewProgramForm() {
   };
 
   const handleAddExercise = () => {
+    setHasUnsavedChanges(true);
     setExercises([
       ...exercises,
       { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
@@ -145,6 +171,7 @@ function NewProgramForm() {
   };
 
   const handleAddSupersetExercise = (index) => {
+    setHasUnsavedChanges(true);
     const group = exercises[index].superset_group || `superset-${Date.now()}-${Math.random()}`;
     const updated = [...exercises];
     updated[index] = { ...updated[index], superset_group: group };
@@ -155,6 +182,7 @@ function NewProgramForm() {
 
   const handleRemoveExercise = (index) => {
     if (exercises.length === 1) return;
+    setHasUnsavedChanges(true);
     const next = exercises.filter((_, i) => i !== index);
     const group = exercises[index].superset_group;
     if (group && next.filter((exercise) => exercise.superset_group === group).length === 1) {
@@ -166,12 +194,14 @@ function NewProgramForm() {
   const handleMoveExercise = (index, direction) => {
     const target = index + direction;
     if (target < 0 || target >= exercises.length) return;
+    setHasUnsavedChanges(true);
     const updated = [...exercises];
     [updated[index], updated[target]] = [updated[target], updated[index]];
     setExercises(updated);
   };
 
   const handleExerciseChange = (index, field, value) => {
+    setHasUnsavedChanges(true);
     const updated = [...exercises];
     const group = updated[index]?.superset_group;
     if (field === "sets" && group) {
@@ -249,6 +279,7 @@ function NewProgramForm() {
         throw new Error(`Erreur exercices: ${exoErr.message}`);
       }
 
+      setHasUnsavedChanges(false);
       router.push(`/coach/students/${selectedStudentId || selectedClientId}`);
     } catch (err) {
       console.error("Erreur soumission :", err);
@@ -270,6 +301,9 @@ function NewProgramForm() {
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-3xl mx-auto pb-24">
       <Link
         href={selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach"}
+        onClick={(event) => {
+          if (hasUnsavedChanges && !loading && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault();
+        }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -283,7 +317,7 @@ function NewProgramForm() {
         <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} onChangeCapture={() => setHasUnsavedChanges(true)} className="space-y-6">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div>
             <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">
