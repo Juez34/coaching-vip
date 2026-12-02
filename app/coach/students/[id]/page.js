@@ -86,6 +86,8 @@ export default function CoachStudentDetailPage() {
   const calendarEvents = [
     ...programs.filter((program) => program.scheduled_at && !logs.some((log) => log.program_id === program.id)).map((program) => {
       const coachOwnsProgram = !program.user_id && Boolean(program.coach_id || program.coach_client_id);
+      const studentOwnsProgram = Boolean(program.user_id && program.user_id === (student?.linked_user_id || student?.id || studentId));
+      const coachCanManage = coachOwnsProgram || studentOwnsProgram;
       return {
         id: `program-${program.id}`,
         title: program.title,
@@ -94,8 +96,8 @@ export default function CoachStudentDetailPage() {
         programId: program.id,
         studentId,
         exercises: program.exercises || [],
-        canDelete: coachOwnsProgram,
-        editHref: coachOwnsProgram ? `/coach/programs/${program.id}/edit` : null,
+        canDelete: coachCanManage,
+        editHref: coachCanManage ? `/coach/programs/${program.id}/edit` : null,
         label: "Séance prévue le",
         href: `/coach/programs/${program.id}/edit`,
       };
@@ -103,6 +105,7 @@ export default function CoachStudentDetailPage() {
     ...logs.map((log) => {
       const program = programs.find((item) => item.id === log.program_id);
       const coachOwnsProgram = program && !program.user_id && Boolean(program.coach_id || program.coach_client_id);
+      const studentOwnsProgram = Boolean(program?.user_id && program.user_id === (student?.linked_user_id || student?.id || studentId));
       return {
         id: `workout-${log.id}`,
         title: program?.title || "Séance libre",
@@ -111,7 +114,7 @@ export default function CoachStudentDetailPage() {
         programId: log.program_id,
         studentId,
         exercises: program?.exercises || [],
-        canDelete: Boolean(coachOwnsProgram),
+        canDelete: Boolean(coachOwnsProgram || studentOwnsProgram),
         coachReviewed: log.coach_reviewed,
         log,
         label: "Séance réalisée le",
@@ -288,7 +291,10 @@ export default function CoachStudentDetailPage() {
               
               // Détecter s'il existe au moins un log non révisé par le coach
               const hasUnreviewedLog = programLogs.some((l) => !l.coach_reviewed);
-              const canManageProgram = !prog.user_id && Boolean(prog.coach_id || prog.coach_client_id);
+              const coachOwnsProgram = !prog.user_id && Boolean(prog.coach_id || prog.coach_client_id);
+              const studentOwnsProgram = Boolean(prog.user_id && prog.user_id === (student?.linked_user_id || student?.id || studentId));
+              const canDeleteProgram = coachOwnsProgram || studentOwnsProgram;
+              const canEditProgram = !isDone && canDeleteProgram;
 
               const exercisesList = prog.exercises || [];
               const targetUrl = isDone || prog.user_id === studentId
@@ -354,8 +360,8 @@ export default function CoachStudentDetailPage() {
                     </div>
                   )}
                 </Link>
-                {canManageProgram && <div className="flex gap-2">
-                  {!isDone && <button type="button" onClick={() => router.push("/coach/programs/" + prog.id + "/edit")} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/30 text-sky-300 hover:bg-sky-400/10" title="Modifier la séance" aria-label="Modifier la séance"><Pencil className="w-4 h-4" /></button>}
+                {canDeleteProgram && <div className="flex gap-2">
+                  {canEditProgram && <button type="button" onClick={() => router.push("/coach/programs/" + prog.id + "/edit")} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/30 text-sky-300 hover:bg-sky-400/10" title="Modifier la séance" aria-label="Modifier la séance"><Pencil className="w-4 h-4" /></button>}
                   <button type="button" onClick={(event) => handleDeleteProgram(event, prog.id)} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-400/30 text-rose-300 hover:bg-rose-400/10" title="Supprimer la séance" aria-label="Supprimer la séance"><Trash2 className="w-4 h-4" /></button>
                 </div>}
                 <Link href={`/coach/new-program?source=${prog.id}&${student?.is_offline_client ? "client" : "student"}=${studentId}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300" title="Dupliquer cette séance">

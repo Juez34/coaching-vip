@@ -110,7 +110,7 @@ export default function ClientDashboardPage() {
         coachReviewed: log.coach_reviewed,
         exercises: program?.exercises || [],
         canDelete: Boolean(isFreeSession),
-        editHref: isFreeSession ? `/client/create?edit=${program.id}` : null,
+        editHref: null,
         label: "Séance réalisée le",
         href: log.program_id ? `/client/history/${log.program_id}` : "/client",
       };
@@ -257,7 +257,7 @@ export default function ClientDashboardPage() {
                 </Link>
                 {programLogs.map((log) => <Link key={log.id} href={`/client/history/${prog.id}/export?log=${log.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />PDF · {new Date(log.completed_at || log.created_at).toLocaleDateString("fr-FR")}</Link>)}
                 {!isDone && <Link href={`/client/history/${prog.id}/export`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-amber-300"><Download className="h-3 w-3" />Exporter en PDF</Link>}
-                {prog.user_id === userProfile?.id && <div className="mt-2 flex gap-2"><Link href={`/client/create?edit=${prog.id}`} title="Modifier ma séance" aria-label="Modifier ma séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/30 text-sky-300 hover:bg-sky-400/10"><Pencil className="h-3.5 w-3.5" /></Link><button type="button" onClick={() => removeFreeSession(prog.id)} title="Supprimer ma séance" aria-label="Supprimer ma séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/30 text-rose-300 hover:bg-rose-400/10"><Trash2 className="h-3.5 w-3.5" /></button></div>}
+                {prog.user_id === userProfile?.id && <div className="mt-2 flex gap-2">{!isDone && <Link href={`/client/create?edit=${prog.id}`} title="Modifier ma séance" aria-label="Modifier ma séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-400/30 text-sky-300 hover:bg-sky-400/10"><Pencil className="h-3.5 w-3.5" /></Link>}<button type="button" onClick={() => removeFreeSession(prog.id)} title="Supprimer ma séance" aria-label="Supprimer ma séance" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/30 text-rose-300 hover:bg-rose-400/10"><Trash2 className="h-3.5 w-3.5" /></button></div>}
                 </div>
               );
             })}
