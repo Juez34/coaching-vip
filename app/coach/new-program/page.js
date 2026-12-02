@@ -22,7 +22,6 @@ function NewProgramForm() {
   const initialScheduledDate = localDateInputValue(searchParams.get("date"));
 
   const [loading, setLoading] = useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const hasUnsavedChangesRef = useRef(false);
   const guardHistoryEntryRef = useRef(false);
   const pendingGuardNavigationRef = useRef(null);
@@ -30,7 +29,6 @@ function NewProgramForm() {
   const [showStudentProgress, setShowStudentProgress] = useState(false);
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
   const [trackedMovements, setTrackedMovements] = useState([]);
-  const [trackedCategories, setTrackedCategories] = useState([]);
   const [movementCategoryMap, setMovementCategoryMap] = useState({});
   const markUnsavedChanges = () => {
     if (!hasUnsavedChangesRef.current) {
@@ -43,7 +41,6 @@ function NewProgramForm() {
       guardHistoryEntryRef.current = true;
     }
     hasUnsavedChangesRef.current = true;
-    setHasUnsavedChanges(true);
   };
   const [fetchingStudents, setFetchingStudents] = useState(true);
   const [students, setStudents] = useState([]);
@@ -91,7 +88,6 @@ function NewProgramForm() {
       }
 
       hasUnsavedChangesRef.current = false;
-      setHasUnsavedChanges(false);
       window.history.back();
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
@@ -128,9 +124,8 @@ function NewProgramForm() {
         return;
       }
 
-      const { data: coachSettings } = await supabase.from("profiles").select("tracked_movements, tracked_movement_categories, tracked_movement_category_map").eq("id", user.id).maybeSingle();
+      const { data: coachSettings } = await supabase.from("profiles").select("tracked_movements, tracked_movement_category_map").eq("id", user.id).maybeSingle();
       setTrackedMovements(coachSettings?.tracked_movements || []);
-      setTrackedCategories(Array.isArray(coachSettings?.tracked_movement_categories) ? coachSettings.tracked_movement_categories : []);
       const savedCategoryMap = coachSettings?.tracked_movement_category_map;
       setMovementCategoryMap(savedCategoryMap && typeof savedCategoryMap === "object" && !Array.isArray(savedCategoryMap) ? savedCategoryMap : {});
 
@@ -326,7 +321,6 @@ function NewProgramForm() {
       }
 
       hasUnsavedChangesRef.current = false;
-      setHasUnsavedChanges(false);
       const destination = `/coach/students/${selectedStudentId || selectedClientId}`;
       if (guardHistoryEntryRef.current) {
         pendingGuardNavigationRef.current = destination;
@@ -361,8 +355,7 @@ function NewProgramForm() {
           event.preventDefault();
           if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
-          setHasUnsavedChanges(false);
-          const destination = event.currentTarget.getAttribute("href");
+            const destination = event.currentTarget.getAttribute("href");
           if (guardHistoryEntryRef.current) {
             pendingGuardNavigationRef.current = destination;
             window.history.back();
