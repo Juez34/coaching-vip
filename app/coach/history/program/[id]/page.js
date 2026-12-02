@@ -33,7 +33,7 @@ export default function CoachProgramHistoryPage() {
 
       const { data: programData } = await supabase
         .from("programs")
-        .select("title, exercises(id, name, order_index, sets, reps), profiles!programs_student_id_fkey(full_name)")
+        .select("title, exercises(id, name, order_index, sets, reps, target_weight, coach_comment), profiles!programs_student_id_fkey(full_name)")
         .eq("id", programId)
         .maybeSingle();
 
@@ -155,8 +155,11 @@ export default function CoachProgramHistoryPage() {
             }
 
             let performancesList = Array.isArray(rawPerf) ? rawPerf : [];
+            let rawPrescription = session.prescribed_exercises;
+            if (typeof rawPrescription === "string") { try { rawPrescription = JSON.parse(rawPrescription); } catch (e) {} }
+            const prescribedList = Array.isArray(rawPrescription) && rawPrescription.length ? rawPrescription : programExercises;
             const detailGroups = [];
-            performancesList.forEach((exo, idx) => { const source = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === (exo.name || `Exercice #${idx + 1}`)); const paired = source?.order_index != null && programExercises.filter((item) => item.order_index === source.order_index).length > 1; const key = paired ? `superset-${source.order_index}` : `exercise-${idx}`; let group = detailGroups.find((item) => item.key === key); if (!group) { group = { key, paired, items: [] }; detailGroups.push(group); } group.items.push({ exo, idx }); });
+            performancesList.forEach((exo, idx) => { const source = prescribedList.find((item) => String(item.id ?? item.exercise_id) === String(exo.exercise_id) || item.name === (exo.name || `Exercice #${idx + 1}`)); const paired = source?.order_index != null && prescribedList.filter((item) => item.order_index === source.order_index).length > 1; const key = paired ? `superset-${source.order_index}` : `exercise-${idx}`; let group = detailGroups.find((item) => item.key === key); if (!group) { group = { key, paired, items: [] }; detailGroups.push(group); } group.items.push({ exo, idx }); });
 
             return (
               <div
@@ -239,22 +242,23 @@ export default function CoachProgramHistoryPage() {
 
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
                       <Dumbbell className="w-4 h-4 text-amber-400" />
-                      <span>Performances réelles enregistrées</span>
+                      <span>Prévu par le coach · réalisé par l’élève</span>
                     </h4>
 
                     {performancesList.length > 0 ? (
                       <div className="space-y-3">
-                        {detailGroups.map((group) => <div key={group.key} className={group.paired ? "rounded-2xl border-2 border-violet-400/40 bg-violet-500/5 p-2" : ""}><div className={group.paired ? "grid grid-cols-2 gap-2" : "space-y-3"}>{group.items.map(({ exo, idx }) => {
+                        {detailGroups.map((group) => <div key={group.key} className={group.paired ? "rounded-2xl border-2 border-violet-400/40 bg-violet-500/5 p-2" : ""}><div className={group.paired ? "grid grid-cols-1 sm:grid-cols-2 gap-2" : "space-y-3"}>{group.items.map(({ exo, idx }) => {
                           const exoName = exo.name || `Exercice #${idx + 1}`;
-                          const sourceExercise = programExercises.find((item) => String(item.id) === String(exo.exercise_id) || item.name === exoName);
+                          const sourceExercise = prescribedList.find((item) => String(item.id ?? item.exercise_id) === String(exo.exercise_id) || item.name === exoName);
                           const format = getExerciseFormat(exoName);
                           const tabata = parseTabataDetails(sourceExercise?.reps);
                           const setsArr = Array.isArray(exo.sets) ? exo.sets : [];
 
                           return (
                             <div key={idx} className={`rounded-xl border p-3.5 space-y-2 ${group.paired ? "border-violet-300/40 bg-violet-950/20" : format === "warmup" ? "border-cyan-400/40 bg-cyan-950/30" : format === "wod" ? "border-orange-400/40 bg-orange-950/30" : format === "tabata" ? "border-fuchsia-400/40 bg-fuchsia-950/30" : "border-blue-400/40 bg-blue-950/35"}` }>
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold text-white text-xs">{exoName}</span>{format !== "standard" && <span className="ml-2 text-[9px] font-black uppercase text-slate-300">{format === "warmup" ? "Échauffement" : format === "wod" ? "WOD" : "Tabata"}</span>}
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <span className="font-bold text-white text-sm">{exoName}</span>{format !== "standard" && <span className="ml-2 text-[9px] font-black uppercase text-slate-300">{format === "warmup" ? "Échauffement" : format === "wod" ? "WOD" : "Tabata"}</span>}
+                                 {sourceExercise && format === "standard" && <span className="rounded-lg bg-slate-950/80 px-2.5 py-1 text-[11px] font-semibold text-slate-300">Prévu : {sourceExercise.sets} × {sourceExercise.reps}{sourceExercise.target_weight ? ` · ${sourceExercise.target_weight} kg` : ""}</span>}
                                 {exo.comment && (
                                   <span className="text-[11px] text-amber-300 italic">
                                     "{exo.comment}"
@@ -262,17 +266,17 @@ export default function CoachProgramHistoryPage() {
                                 )}
                               </div>
 
-                              {format === "tabata" && <p className="rounded-lg bg-fuchsia-400/10 p-2 text-[10px] text-fuchsia-100">{tabata.work}s travail · {tabata.rest}s repos · {sourceExercise?.sets} tours · {tabata.description}</p>}{(format === "wod" || format === "warmup") && sourceExercise?.reps && <p className="whitespace-pre-wrap rounded-lg bg-white/5 p-2 text-[10px] text-slate-200">{sourceExercise.reps}</p>}<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                              {format === "tabata" && <p className="rounded-lg bg-fuchsia-400/10 p-2 text-[10px] text-fuchsia-100">{tabata.work}s travail · {tabata.rest}s repos · {sourceExercise?.sets} tours · {tabata.description}</p>}{(format === "wod" || format === "warmup") && sourceExercise?.reps && <p className="whitespace-pre-wrap rounded-lg bg-white/5 p-2 text-[10px] text-slate-200">{sourceExercise.reps}</p>}<div className="flex flex-wrap gap-1.5 pt-1">
                                 {setsArr.map((set, setIdx) => (
                                   <div
                                     key={setIdx}
-                                    className={`px-3 py-1.5 rounded-lg border flex justify-between items-center text-xs ${
+                                    className={`px-2.5 py-1.5 rounded-lg border flex items-center gap-2 text-xs ${
                                       set.completed ? "bg-slate-950 border-emerald-500/30" : "bg-slate-950/50 border-slate-800"
                                     }`}
                                   >
-                                    <span className="text-slate-400 font-medium">Série {setIdx + 1}</span>
+                                    <span className="text-slate-400 font-medium">S{set.set_index || setIdx + 1}</span>
                                     <div className="flex gap-2">
-                                      <span className="text-amber-400 font-bold">{set.reps} reps</span>
+                                      <span className="text-amber-400 font-bold">{set.reps} rep.</span>
                                       {set.weight && (
                                         <span className="text-slate-300">({set.weight} kg)</span>
                                       )}
