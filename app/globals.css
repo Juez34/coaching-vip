@@ -135,9 +135,13 @@ body {
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
 }
 
-.vip-sticky-below-nav {
-  top: calc(var(--vip-nav-height) + 1rem);
-}
 .vip-mobile-panel-tabs {
   top: var(--vip-nav-height);
+}
+@media (min-width: 1024px) {
+  .vip-sticky-below-nav {
+    top: calc(var(--vip-nav-height) + 1rem);
+    max-height: calc(100vh - var(--vip-nav-height) - 2rem);
+    overflow-y: auto;
+  }
 }
