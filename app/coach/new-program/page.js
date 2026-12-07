@@ -55,11 +55,15 @@ function NewProgramForm() {
   useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
     if (!guardHistoryEntryRef.current) {
-      window.history.pushState(
-        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
-        "",
-        formUrlRef.current
-      );
+      // Keep two same-URL guard entries so a browser/router history entry
+      // created while mounting cannot send the first Back action out of the app.
+      for (let index = 0; index < 2; index += 1) {
+        window.history.pushState(
+          { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
+          "",
+          formUrlRef.current
+        );
+      }
       guardHistoryEntryRef.current = true;
     }
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
