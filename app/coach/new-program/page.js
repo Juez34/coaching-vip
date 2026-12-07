@@ -827,8 +827,8 @@ function NewProgramForm() {
                     {session.exercises.length > 0 ? (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {session.exercises.slice(0, 5).map((exercise, index) => (
-                          <span key={exercise.id || `${exercise.name}-${index}`} className="rounded-md border border-blue-400/20 bg-blue-500/10 px-2 py-1 text-[10px] text-blue-100">
-                            <strong>{exercise.name}</strong>{exercise.sets && exercise.reps ? <span className="ml-1 text-slate-400">{exercise.sets}×{exercise.reps}</span> : ""}
+                          <span key={exercise.id || `${exercise.name}-${index}`} className={`rounded-md border px-2 py-1 text-[10px] ${session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-blue-400/20 bg-blue-500/10 text-blue-100"}`}>
+                            <strong>{exercise.name}</strong>{session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 && <span className="ml-1 rounded bg-violet-400/15 px-1 text-[8px] font-black text-violet-200">Superset</span>}{exercise.sets && exercise.reps ? <span className="ml-1 text-slate-400">{exercise.sets}×{exercise.reps}</span> : ""}
                           </span>
                         ))}
                         {session.exercises.length > 5 && <span className="self-center text-[10px] text-slate-500">+{session.exercises.length - 5}</span>}
