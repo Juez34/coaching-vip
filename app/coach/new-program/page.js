@@ -3,9 +3,10 @@ import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "r
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
 import { 
-  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History 
+  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History, CalendarDays, ClipboardList 
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { localDateInputValue } from "../../../lib/sessionCalendar";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../lib/personalRecords";
 import DatePickerField from "../../../components/DatePickerField";
@@ -27,6 +28,9 @@ function NewProgramForm() {
   const guardHistoryEntryRef = useRef(false);
   const formUrlRef = useRef(null);
   const [showStudentProgress, setShowStudentProgress] = useState(false);
+  const [showPreviousSessions, setShowPreviousSessions] = useState(false);
+  const [previousSessions, setPreviousSessions] = useState([]);
+  const [loadingPreviousSessions, setLoadingPreviousSessions] = useState(false);
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [movementCategoryMap, setMovementCategoryMap] = useState({});
@@ -239,6 +243,86 @@ function NewProgramForm() {
     return () => { active = false; };
   }, [selectedStudentId, selectedClientId, trackedMovements]);
 
+  useEffect(() => {
+    if (!selectedStudentId && !selectedClientId) {
+      setPreviousSessions([]);
+      return undefined;
+    }
+    let active = true;
+    setLoadingPreviousSessions(true);
+    async function loadPreviousSessions() {
+      const filters = [];
+      if (selectedStudentId) {
+        filters.push(`student_id.eq.${selectedStudentId}`, `user_id.eq.${selectedStudentId}`);
+      }
+      if (selectedClientId) filters.push(`coach_client_id.eq.${selectedClientId}`);
+      const { data: programs, error: programsError } = await supabase
+        .from("programs")
+        .select("id, title, created_at, scheduled_at, user_id, student_id, coach_client_id, exercises(id, name, sets, reps, order_index)")
+        .or(filters.join(","))
+        .order("created_at", { ascending: false })
+        .limit(40);
+      if (programsError) throw programsError;
+
+      const { data: logs, error: logsError } = selectedStudentId
+        ? await supabase
+            .from("workout_logs")
+            .select("id, program_id, completed_at, created_at, coach_reviewed, actual_performances")
+            .eq("user_id", selectedStudentId)
+            .order("completed_at", { ascending: false })
+            .limit(40)
+        : { data: [], error: null };
+      if (logsError) throw logsError;
+      if (!active) return;
+
+      const sessions = (programs || []).map((program) => {
+        const log = (logs || [])
+          .filter((item) => item.program_id === program.id)
+          .sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at))[0] || null;
+        const date = log?.completed_at || log?.created_at || program.scheduled_at || program.created_at;
+        const exercises = [...(program.exercises || [])].sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
+        return {
+          id: program.id,
+          title: program.title || "Séance",
+          date,
+          completed: Boolean(log),
+          status: log ? (log.coach_reviewed ? "Réalisée · revue" : "À relire") : "À venir",
+          href: log ? `/coach/history/program/${program.id}` : `/coach/programs/${program.id}/edit`,
+          exercises,
+        };
+      });
+      const programIds = new Set((programs || []).map((program) => program.id));
+      for (const log of logs || []) {
+        if (log.program_id && programIds.has(log.program_id)) continue;
+        const raw = typeof log.actual_performances === "string"
+          ? (() => { try { return JSON.parse(log.actual_performances); } catch { return []; } })()
+          : log.actual_performances;
+        const performances = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.values(raw) : [];
+        const exercises = performances
+          .map((item) => ({ name: String(item?.name || "").trim(), sets: String(item?.sets?.length || "") }))
+          .filter((item) => item.name);
+        sessions.push({
+          id: log.id,
+          title: "Séance libre",
+          date: log.completed_at || log.created_at,
+          completed: true,
+          status: log.coach_reviewed ? "Réalisée · revue" : "À relire",
+          href: `/coach/history/${log.id}`,
+          exercises,
+        });
+      }
+      sessions.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      setPreviousSessions(sessions.slice(0, 5));
+    }
+    loadPreviousSessions()
+      .catch((error) => {
+        console.error("Erreur lors du chargement des séances précédentes :", error);
+        if (active) setPreviousSessions([]);
+      })
+      .finally(() => { if (active) setLoadingPreviousSessions(false); });
+    return () => { active = false; };
+  }, [selectedStudentId, selectedClientId]);
+
   const handleStudentChange = (studentId) => {
     markUnsavedChanges();
     const isOffline = studentId.startsWith("offline:");
@@ -383,10 +467,26 @@ function NewProgramForm() {
     );
   }
 
+  const showAnySidePanel = showStudentProgress || showPreviousSessions;
+  const showBothSidePanels = showStudentProgress && showPreviousSessions;
+  const trackedMovementsWithHistory = trackedMovements.filter((movement) =>
+    (movementHistory[normalizeMovementName(movement)]?.rows?.length || 0) > 0
+  );
+  const outerGridClass = !showAnySidePanel
+    ? ""
+    : showBothSidePanels
+      ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(400px,1.4fr)_minmax(0,0.8fr)]"
+      : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]";
+  const creationColumnClass = showAnySidePanel
+    ? `min-w-0 ${showBothSidePanels ? "lg:order-2" : "lg:order-1"}`
+    : "";
+  const progressColumnClass = showBothSidePanels ? "lg:order-1" : "lg:order-2";
+  const sessionsColumnClass = showBothSidePanels ? "lg:order-3" : "lg:order-2";
+
   return (
-    <div className={`min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 pb-24 mx-auto ${showStudentProgress ? "max-w-[1600px]" : "max-w-3xl"}`}>
-      <div className={showStudentProgress ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]" : ""}>
-      <div className={showStudentProgress ? "min-w-0" : ""}>
+    <div className={`min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 pb-24 mx-auto ${showAnySidePanel ? (showBothSidePanels ? "max-w-[1900px]" : "max-w-[1600px]") : "max-w-3xl"}`}>
+      <div className={outerGridClass}>
+      <div className={creationColumnClass}>
       <button
         type="button"
         onClick={(event) => {
@@ -411,9 +511,14 @@ function NewProgramForm() {
           </span>
           <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
         </div>
-        <button type="button" onClick={() => setShowStudentProgress((current) => !current)} aria-pressed={showStudentProgress} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showStudentProgress ? "border-amber-300/50 bg-amber-400/15 text-amber-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/40 hover:text-amber-200"}`}>
-          <History className="h-4 w-4" />{showStudentProgress ? "Masquer le suivi élève" : "Afficher le suivi élève"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setShowStudentProgress((current) => !current)} aria-pressed={showStudentProgress} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showStudentProgress ? "border-amber-300/50 bg-amber-400/15 text-amber-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/40 hover:text-amber-200"}`}>
+            <History className="h-4 w-4" />{showStudentProgress ? "Masquer le suivi" : "Afficher le suivi"}
+          </button>
+          <button type="button" onClick={() => setShowPreviousSessions((current) => !current)} aria-pressed={showPreviousSessions} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showPreviousSessions ? "border-sky-300/50 bg-sky-400/15 text-sky-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-sky-400/40 hover:text-sky-200"}`}>
+            <CalendarDays className="h-4 w-4" />{showPreviousSessions ? "Masquer les séances" : "Afficher les séances précédentes"}
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} onInputCapture={markUnsavedChanges} onChangeCapture={markUnsavedChanges} className="space-y-6">
@@ -645,7 +750,7 @@ function NewProgramForm() {
       </form>
       </div>
       {showStudentProgress && (
-        <aside className="vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto ${progressColumnClass}`}>
           <header className="mb-4 border-b border-slate-700/70 pb-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Suivi en parallèle</p>
             <h2 className="mt-1 text-lg font-black text-white">{students.find((student) => student.id === (selectedClientId || selectedStudentId))?.full_name || "Élève sélectionné"}</h2>
@@ -655,16 +760,16 @@ function NewProgramForm() {
           <MovementPicker
             value={progressMovementSearch}
             onChange={setProgressMovementSearch}
-            movements={trackedMovements}
+            movements={trackedMovementsWithHistory}
             placeholder="Nom du mouvement"
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-white"
           />
           <div className="mt-4 space-y-4">
-            {trackedMovements.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Le catalogue coach ne contient pas encore de mouvements.</p>
+            {trackedMovementsWithHistory.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Aucun mouvement suivi avec un historique enregistré pour cet élève.</p>
             ) : (
               Object.entries(
-                trackedMovements
+                trackedMovementsWithHistory
                   .filter((movement) => !normalizeMovementName(progressMovementSearch) || normalizeMovementName(movement).includes(normalizeMovementName(progressMovementSearch)))
                   .reduce((groups, movement) => {
                     const mapEntry = Object.entries(movementCategoryMap).find(([name]) => normalizeMovementName(name) === normalizeMovementName(movement));
@@ -694,6 +799,49 @@ function NewProgramForm() {
               ))
             )}
           </div>
+        </aside>
+      )}
+      {showPreviousSessions && (
+        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto ${sessionsColumnClass}`}>
+          <header className="mb-4 border-b border-slate-700/70 pb-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-300">Repères avant la séance</p>
+            <h2 className="mt-1 flex items-center gap-2 text-lg font-black text-white"><ClipboardList className="h-5 w-5 text-sky-300" />Séances récentes</h2>
+            <p className="mt-1 text-[11px] text-slate-400">Les cinq séances les plus récentes de l’élève.</p>
+          </header>
+          {loadingPreviousSessions ? (
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-950/50 p-5 text-xs text-slate-400"><Loader2 className="h-4 w-4 animate-spin" />Chargement…</div>
+          ) : previousSessions.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">Aucune séance précédente à afficher.</p>
+          ) : (
+            <ol className="space-y-3">
+              {previousSessions.map((session) => (
+                <li key={session.id}>
+                  <Link href={session.href} className="block rounded-xl border border-slate-700/80 bg-slate-950/60 p-3 transition hover:border-sky-400/50 hover:bg-slate-900/80">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-xs font-bold text-white">{session.title}</h3>
+                        <p className="mt-1 text-[10px] text-slate-400">{session.date ? new Date(session.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "Date inconnue"}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold ${session.completed ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-amber-400/25 bg-amber-400/10 text-amber-300"}`}>{session.status}</span>
+                    </div>
+                    {session.exercises.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {session.exercises.slice(0, 5).map((exercise, index) => (
+                          <span key={exercise.id || `${exercise.name}-${index}`} className={`rounded-md border px-2 py-1 text-[10px] ${session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-blue-400/20 bg-blue-500/10 text-blue-100"}`}>
+                            <strong>{exercise.name}</strong>{session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 && <span className="ml-1 rounded bg-violet-400/15 px-1 text-[8px] font-black text-violet-200">Superset</span>}{exercise.sets && exercise.reps ? <span className="ml-1 text-slate-400">{exercise.sets}×{exercise.reps}</span> : ""}
+                          </span>
+                        ))}
+                        {session.exercises.length > 5 && <span className="self-center text-[10px] text-slate-500">+{session.exercises.length - 5}</span>}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[10px] text-slate-500">Séance réalisée</p>
+                    )}
+                    <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">Ouvrir le résumé →</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
         </aside>
       )}
       </div>
