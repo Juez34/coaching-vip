@@ -44,8 +44,10 @@ function EditProgramForm() {
   useLayoutEffect(() => {
     if (loading || isLocked) return undefined;
     editUrlRef.current = window.location.href;
-    if (!guardHistoryEntryRef.current) {
-      // Keep one same-document entry above the page we should return to.
+    const navigation = window.navigation;
+    const supportsNavigateEvent = Boolean(navigation?.addEventListener);
+    if (!supportsNavigateEvent && !guardHistoryEntryRef.current) {
+      // Fallback for browsers without the Navigation API.
       window.history.pushState(
         { ...(window.history.state || {}), __coachingVipEditGuard: true },
         "",
@@ -59,16 +61,20 @@ function EditProgramForm() {
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
-      if (!guardHistoryEntryRef.current) return;
-
-      // Re-arm synchronously so cancelling cannot let Next.js remount the form.
-      event.stopImmediatePropagation();
-      window.history.pushState(
-        { ...(window.history.state || {}), __coachingVipEditGuard: true },
-        "",
-        editUrlRef.current
-      );
-      guardHistoryEntryRef.current = true;
+      if (supportsNavigateEvent) {
+        if (event.navigationType !== "traverse" || !event.canIntercept) return;
+        if (!hasUnsavedChangesRef.current && !savingRef.current) return;
+        event.preventDefault();
+      } else {
+        if (!guardHistoryEntryRef.current) return;
+        event.stopImmediatePropagation();
+        window.history.pushState(
+          { ...(window.history.state || {}), __coachingVipEditGuard: true },
+          "",
+          editUrlRef.current
+        );
+        guardHistoryEntryRef.current = true;
+      }
 
       if (savingRef.current) return;
       if (
@@ -81,10 +87,18 @@ function EditProgramForm() {
       router.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
-    window.addEventListener("popstate", warnBeforeBack, true);
+    if (supportsNavigateEvent) {
+      navigation.addEventListener("navigate", warnBeforeBack);
+    } else {
+      window.addEventListener("popstate", warnBeforeBack, true);
+    }
     return () => {
       window.removeEventListener("beforeunload", warnBeforeUnload);
-      window.removeEventListener("popstate", warnBeforeBack, true);
+      if (supportsNavigateEvent) {
+        navigation.removeEventListener("navigate", warnBeforeBack);
+      } else {
+        window.removeEventListener("popstate", warnBeforeBack, true);
+      }
     };
   }, [loading, isLocked, router]);
 
