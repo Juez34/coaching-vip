@@ -7,6 +7,7 @@
   --vip-ink: #090b13;
   --vip-panel: rgba(18, 21, 33, 0.88);
   --vip-line: rgba(148, 163, 184, 0.14);
+  --vip-nav-height: 4.25rem;
 }
 
 html { background: var(--vip-ink); }
@@ -132,4 +133,11 @@ body {
 }
 .vip-welcome-hero h1 {
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
+}
+
+.vip-sticky-below-nav {
+  top: calc(var(--vip-nav-height) + 1rem);
+}
+.vip-mobile-panel-tabs {
+  top: var(--vip-nav-height);
 }
