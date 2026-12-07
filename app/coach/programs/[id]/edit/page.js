@@ -25,6 +25,7 @@ function EditProgramForm() {
     setHasUnsavedChanges(true);
   };
   const guardHistoryEntryRef = useRef(false);
+  const historyRestorePendingRef = useRef(false);
   const editUrlRef = useRef(null);
   const [isLocked, setIsLocked] = useState(false);
   const [isStudentCreated, setIsStudentCreated] = useState(false);
@@ -56,13 +57,11 @@ function EditProgramForm() {
       }
       guardHistoryEntryRef.current = true;
     }
-    const restoreGuardEntry = (state) => {
-      window.history.pushState(
-        { ...(state || window.history.state || {}), __coachingVipEditGuard: true },
-        "",
-        editUrlRef.current || window.location.href
-      );
-      guardHistoryEntryRef.current = true;
+    const restoreGuardEntry = () => {
+      // Restore the exact protected entry that Back popped, without creating a
+      // new Next.js history state or remounting the form.
+      historyRestorePendingRef.current = true;
+      window.history.forward();
     };
     const warnBeforeUnload = (event) => {
       if (!hasUnsavedChangesRef.current || savingRef.current) return;
@@ -70,11 +69,17 @@ function EditProgramForm() {
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
+      if (historyRestorePendingRef.current) {
+        event.stopImmediatePropagation();
+        historyRestorePendingRef.current = false;
+        guardHistoryEntryRef.current = true;
+        return;
+      }
       if (!guardHistoryEntryRef.current) return;
       event.stopImmediatePropagation();
       guardHistoryEntryRef.current = false;
       if (savingRef.current) {
-        restoreGuardEntry(event.state);
+        restoreGuardEntry();
         return;
       }
       if (!hasUnsavedChangesRef.current) {
