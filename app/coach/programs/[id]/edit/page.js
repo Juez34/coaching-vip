@@ -25,7 +25,6 @@ function EditProgramForm() {
     setHasUnsavedChanges(true);
   };
   const guardHistoryEntryRef = useRef(false);
-  const historyRestorePendingRef = useRef(false);
   const editUrlRef = useRef(null);
   const [isLocked, setIsLocked] = useState(false);
   const [isStudentCreated, setIsStudentCreated] = useState(false);
@@ -46,54 +45,40 @@ function EditProgramForm() {
     if (loading || isLocked) return undefined;
     editUrlRef.current = window.location.href;
     if (!guardHistoryEntryRef.current) {
-      // Install a stable guard after the session is loaded. Two entries absorb
-      // any intermediate App Router history state before the dossier route.
-      for (let index = 0; index < 2; index += 1) {
-        window.history.pushState(
-          { ...(window.history.state || {}), __coachingVipEditGuard: true },
-          "",
-          editUrlRef.current
-        );
-      }
+      // Keep one same-document entry above the page we should return to.
+      window.history.pushState(
+        { ...(window.history.state || {}), __coachingVipEditGuard: true },
+        "",
+        editUrlRef.current
+      );
       guardHistoryEntryRef.current = true;
     }
-    const restoreGuardEntry = () => {
-      // Restore the exact protected entry that Back popped, without creating a
-      // new Next.js history state or remounting the form.
-      historyRestorePendingRef.current = true;
-      window.history.forward();
-    };
     const warnBeforeUnload = (event) => {
       if (!hasUnsavedChangesRef.current || savingRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
-      if (historyRestorePendingRef.current) {
-        event.stopImmediatePropagation();
-        historyRestorePendingRef.current = false;
-        guardHistoryEntryRef.current = true;
-        return;
-      }
       if (!guardHistoryEntryRef.current) return;
+
+      // Re-arm synchronously so cancelling cannot let Next.js remount the form.
       event.stopImmediatePropagation();
-      guardHistoryEntryRef.current = false;
-      if (savingRef.current) {
-        restoreGuardEntry();
-        return;
-      }
-      if (!hasUnsavedChangesRef.current) {
-        window.location.replace(studentDashboardPathRef.current);
-        return;
-      }
-      if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) {
-        restoreGuardEntry(event.state);
-        return;
-      }
+      window.history.pushState(
+        { ...(window.history.state || {}), __coachingVipEditGuard: true },
+        "",
+        editUrlRef.current
+      );
+      guardHistoryEntryRef.current = true;
+
+      if (savingRef.current) return;
+      if (
+        hasUnsavedChangesRef.current &&
+        !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")
+      ) return;
 
       hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
-      window.location.replace(studentDashboardPathRef.current);
+      router.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
     window.addEventListener("popstate", warnBeforeBack, true);
@@ -101,7 +86,7 @@ function EditProgramForm() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, [loading, isLocked]);
+  }, [loading, isLocked, router]);
 
   async function fetchProgramData() {
     try {
