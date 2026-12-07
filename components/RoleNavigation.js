@@ -109,6 +109,14 @@ export default function RoleNavigation({ role = "student" }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!("setAppBadge" in navigator)) return;
+    const updateBadge = notificationCount > 0
+      ? navigator.setAppBadge(notificationCount)
+      : navigator.clearAppBadge?.();
+    Promise.resolve(updateBadge).catch(() => {});
+  }, [notificationCount]);
+
   const handleSignOut = async () => {
     setSigningOut(true);
     const { error } = await supabase.auth.signOut();
