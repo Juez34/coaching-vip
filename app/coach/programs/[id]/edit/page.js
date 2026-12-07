@@ -246,7 +246,7 @@ function EditProgramForm() {
 
       setHasUnsavedChanges(false);
       router.refresh();
-      router.push(`/coach/students/${studentId || clientId}`);
+      router.push(`/coach/students/${clientId || studentId}`);
     } catch (err) {
       console.error("Erreur lors de la modification :", err);
       alert(`Erreur : ${err.message || "Modification impossible"}`);
@@ -266,7 +266,7 @@ function EditProgramForm() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-3xl mx-auto pb-24">
       <Link
-        href={studentId ? `/coach/students/${studentId}` : "/coach"}
+        href={clientId || studentId ? `/coach/students/${clientId || studentId}` : "/coach"}
         onClick={(event) => { if (hasUnsavedChanges && !saving && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault(); }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6"
       >
@@ -289,7 +289,7 @@ function EditProgramForm() {
             L&apos;élève a déjà réalisé cet entraînement et soumis son bilan. La modification est verrouillée.
           </p>
           <Link
-            href={studentId || clientId ? `/coach/students/${studentId || clientId}` : "/coach"}
+            href={clientId || studentId ? `/coach/students/${clientId || studentId}` : "/coach"}
             className="inline-block bg-slate-900 border border-slate-800 text-xs font-bold px-4 py-2 rounded-xl text-slate-300 hover:text-white"
           >
             Retourner au dossier

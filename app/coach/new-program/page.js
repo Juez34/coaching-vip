@@ -304,10 +304,6 @@ function NewProgramForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) {
-      alert("Veuillez saisir un titre pour la séance.");
-      return;
-    }
     if (!selectedStudentId && !selectedClientId) {
       alert("Veuillez sélectionner un élève.");
       return;
@@ -316,12 +312,14 @@ function NewProgramForm() {
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
+      const sessionTitle = title.trim() || `Séance du ${new Date().toLocaleDateString("fr-FR")}`;
+      if (!title.trim()) setTitle(sessionTitle);
 
       // 1. Insertion dans 'programs' (avec uniquement les colonnes existantes dans le schéma)
       const { data: program, error: progErr } = await supabase
         .from("programs")
         .insert({
-          title: title.trim(),
+          title: sessionTitle,
           student_id: selectedStudentId || null,
           coach_client_id: selectedClientId || null,
           coach_id: user.id,
@@ -371,13 +369,9 @@ function NewProgramForm() {
 
       hasUnsavedChangesRef.current = false;
       if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-      const destination = `/coach/students/${selectedStudentId || selectedClientId}`;
-      if (guardHistoryEntryRef.current) {
-        pendingGuardNavigationRef.current = destination;
-        window.history.back();
-      } else {
-        router.push(destination);
-      }
+      const destination = `/coach/students/${selectedClientId || selectedStudentId}`;
+      pendingGuardNavigationRef.current = null;
+      router.push(destination);
     } catch (err) {
       console.error("Erreur soumission :", err);
       alert(err.message || "Erreur lors de la création de la séance.");
@@ -405,13 +399,9 @@ function NewProgramForm() {
           if (hasUnsavedChangesRef.current && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
           if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-          const destination = selectedStudentId || selectedClientId ? `/coach/students/${selectedStudentId || selectedClientId}` : "/coach";
-          if (guardHistoryEntryRef.current) {
-            pendingGuardNavigationRef.current = destination;
-            window.history.back();
-          } else {
-            router.push(destination);
-          }
+          const destination = selectedClientId || selectedStudentId ? `/coach/students/${selectedClientId || selectedStudentId}` : "/coach";
+          pendingGuardNavigationRef.current = null;
+          router.push(destination);
         }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
       >
@@ -472,7 +462,6 @@ function NewProgramForm() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400"
-              required
             />
           </div>
 

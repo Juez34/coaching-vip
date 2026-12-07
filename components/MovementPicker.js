@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { normalizeMovementName } from "../lib/sessionProgress";
 
 function getMovementSuggestions(movements, query) {
@@ -36,8 +36,9 @@ export default function MovementPicker({ value, onChange, movements, placeholder
   const generatedId = useId().replace(/:/g, "");
   const listId = `movement-suggestions-${generatedId}`;
   const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const suggestions = useMemo(() => getMovementSuggestions(movements, value), [movements, value]);
+  const suggestions = useMemo(() => getMovementSuggestions(movements, showAll ? "" : value), [movements, showAll, value]);
 
   useEffect(() => {
     const closeOnOutsidePointer = (event) => {
@@ -53,6 +54,7 @@ export default function MovementPicker({ value, onChange, movements, placeholder
 
   const selectMovement = (movement) => {
     onChange(movement);
+    setShowAll(false);
     setOpen(false);
   };
 
@@ -63,8 +65,8 @@ export default function MovementPicker({ value, onChange, movements, placeholder
         value={value}
         placeholder={placeholder}
         required={required}
-        onChange={(event) => { onChange(event.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
+        onChange={(event) => { onChange(event.target.value); setShowAll(false); setOpen(true); }}
+        onFocus={() => { if (!value) setShowAll(true); setOpen(true); }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") {
             event.preventDefault();
@@ -84,13 +86,38 @@ export default function MovementPicker({ value, onChange, movements, placeholder
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && suggestions.length ? `${listId}-${highlightedIndex}` : undefined}
-        className={`${className || "w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"} pr-11 focus:outline-none focus:border-amber-400`}
+        className={`${className || "w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"} pr-20 focus:outline-none focus:border-amber-400`}
       />
+      {value && (
+        <button
+          type="button"
+          aria-label="Effacer le mouvement"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            onChange("");
+            setShowAll(true);
+            setOpen(true);
+            setHighlightedIndex(0);
+          }}
+          className="absolute right-9 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-400/60"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
       <button
         type="button"
         aria-label={open ? "Fermer la liste des mouvements" : "Afficher la liste des mouvements"}
         aria-expanded={open}
-        onClick={() => { setOpen((current) => !current); setHighlightedIndex(0); }}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+          } else {
+            setShowAll(true);
+            setOpen(true);
+          }
+          setHighlightedIndex(0);
+        }}
         className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400/60"
       >
         <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
