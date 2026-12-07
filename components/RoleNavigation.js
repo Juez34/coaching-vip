@@ -131,7 +131,7 @@ export default function RoleNavigation({ role = "student" }) {
   };
 
   return (
-    <header className="vip-nav sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+    <header className="vip-nav sticky top-0 z-50 isolate border-b border-slate-800 bg-slate-950/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link href={role === "admin" ? "/admin" : role === "coach" ? "/coach" : "/client"} className="flex min-w-0 items-center gap-2.5">
           <img src="/logo.webp" alt="" aria-hidden="true" className="h-9 w-12 shrink-0 object-contain sm:h-10 sm:w-14" />
