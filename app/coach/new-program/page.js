@@ -28,6 +28,7 @@ function NewProgramForm() {
   const guardHistoryEntryRef = useRef(false);
   const formUrlRef = useRef(null);
   const [showStudentProgress, setShowStudentProgress] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState("creation");
   const [showPreviousSessions, setShowPreviousSessions] = useState(false);
   const [previousSessions, setPreviousSessions] = useState([]);
   const [loadingPreviousSessions, setLoadingPreviousSessions] = useState(false);
@@ -477,14 +478,18 @@ function NewProgramForm() {
     : showBothSidePanels
       ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(400px,1.4fr)_minmax(0,0.8fr)]"
       : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]";
-  const creationColumnClass = showAnySidePanel
-    ? `min-w-0 ${showBothSidePanels ? "lg:order-2" : "lg:order-1"}`
-    : "";
-  const progressColumnClass = showBothSidePanels ? "lg:order-1" : "lg:order-2";
-  const sessionsColumnClass = showBothSidePanels ? "lg:order-3" : "lg:order-2";
+  const creationColumnClass = `${mobilePanel === "creation" ? "" : "hidden lg:block"} ${showAnySidePanel ? `min-w-0 ${showBothSidePanels ? "lg:order-2" : "lg:order-1"}` : ""}`;
+  const progressColumnClass = `${showBothSidePanels ? "lg:order-3" : "lg:order-2"} vip-sticky-below-nav ${mobilePanel === "progress" ? "" : "hidden lg:block"}`;
+  const sessionsColumnClass = `${showBothSidePanels ? "lg:order-1" : "lg:order-2"} vip-sticky-below-nav ${mobilePanel === "sessions" ? "" : "hidden lg:block"}`;
+  const mobileTabClass = (panel) => `flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-bold transition ${mobilePanel === panel ? "bg-amber-400 text-slate-950" : "text-slate-300 hover:bg-slate-800"}`;
 
   return (
     <div className={`min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 pb-24 mx-auto ${showAnySidePanel ? (showBothSidePanels ? "max-w-[1900px]" : "max-w-[1600px]") : "max-w-3xl"}`}>
+      <nav className="vip-mobile-panel-tabs sticky z-30 mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-slate-950/95 p-1 shadow-xl backdrop-blur lg:hidden" aria-label="Vues de création">
+        <button type="button" className={mobileTabClass("creation")} aria-pressed={mobilePanel === "creation"} onClick={() => { setMobilePanel("creation"); setShowStudentProgress(false); setShowPreviousSessions(false); }}><Dumbbell className="h-3.5 w-3.5" />Séance</button>
+        <button type="button" className={mobileTabClass("sessions")} aria-pressed={mobilePanel === "sessions"} onClick={() => { setMobilePanel("sessions"); setShowPreviousSessions(true); setShowStudentProgress(false); }}><CalendarDays className="h-3.5 w-3.5" />Historique</button>
+        <button type="button" className={mobileTabClass("progress")} aria-pressed={mobilePanel === "progress"} onClick={() => { setMobilePanel("progress"); setShowStudentProgress(true); setShowPreviousSessions(false); }}><History className="h-3.5 w-3.5" />Suivi</button>
+      </nav>
       <div className={outerGridClass}>
       <div className={creationColumnClass}>
       <button
@@ -511,12 +516,12 @@ function NewProgramForm() {
           </span>
           <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setShowStudentProgress((current) => !current)} aria-pressed={showStudentProgress} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showStudentProgress ? "border-amber-300/50 bg-amber-400/15 text-amber-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/40 hover:text-amber-200"}`}>
-            <History className="h-4 w-4" />{showStudentProgress ? "Masquer le suivi" : "Afficher le suivi"}
-          </button>
+        <div className="hidden flex-wrap gap-2 lg:flex">
           <button type="button" onClick={() => setShowPreviousSessions((current) => !current)} aria-pressed={showPreviousSessions} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showPreviousSessions ? "border-sky-300/50 bg-sky-400/15 text-sky-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-sky-400/40 hover:text-sky-200"}`}>
-            <CalendarDays className="h-4 w-4" />{showPreviousSessions ? "Masquer les séances" : "Afficher les séances précédentes"}
+            <CalendarDays className="h-4 w-4" />{showPreviousSessions ? "Masquer l’historique" : "Séances précédentes"}
+          </button>
+          <button type="button" onClick={() => setShowStudentProgress((current) => !current)} aria-pressed={showStudentProgress} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showStudentProgress ? "border-amber-300/50 bg-amber-400/15 text-amber-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/40 hover:text-amber-200"}`}>
+            <History className="h-4 w-4" />{showStudentProgress ? "Masquer le suivi" : "Suivi de l’élève"}
           </button>
         </div>
       </div>
@@ -750,7 +755,7 @@ function NewProgramForm() {
       </form>
       </div>
       {showStudentProgress && (
-        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto ${progressColumnClass}`}>
+        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:max-h-[calc(100vh-var(--vip-nav-height)-2rem)] lg:overflow-y-auto ${progressColumnClass}`}>
           <header className="mb-4 border-b border-slate-700/70 pb-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Suivi en parallèle</p>
             <h2 className="mt-1 text-lg font-black text-white">{students.find((student) => student.id === (selectedClientId || selectedStudentId))?.full_name || "Élève sélectionné"}</h2>
@@ -802,7 +807,7 @@ function NewProgramForm() {
         </aside>
       )}
       {showPreviousSessions && (
-        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto ${sessionsColumnClass}`}>
+        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:max-h-[calc(100vh-var(--vip-nav-height)-2rem)] lg:overflow-y-auto ${sessionsColumnClass}`}>
           <header className="mb-4 border-b border-slate-700/70 pb-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-sky-300">Repères avant la séance</p>
             <h2 className="mt-1 flex items-center gap-2 text-lg font-black text-white"><ClipboardList className="h-5 w-5 text-sky-300" />Séances récentes</h2>
