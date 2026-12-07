@@ -56,8 +56,10 @@ function NewProgramForm() {
 
   useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
-    if (!guardHistoryEntryRef.current) {
-      // Keep one same-document entry above the page we should return to.
+    const navigation = window.navigation;
+    const supportsNavigateEvent = Boolean(navigation?.addEventListener);
+    if (!supportsNavigateEvent && !guardHistoryEntryRef.current) {
+      // Fallback for browsers without the Navigation API.
       window.history.pushState(
         { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
         "",
@@ -72,17 +74,22 @@ function NewProgramForm() {
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
-      if (!guardHistoryEntryRef.current) return;
-
-      // Re-arm the same-document entry synchronously before Next.js handles
-      // popstate. Cancel therefore leaves the current form mounted and intact.
-      event.stopImmediatePropagation();
-      window.history.pushState(
-        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
-        "",
-        formUrlRef.current
-      );
-      guardHistoryEntryRef.current = true;
+      if (supportsNavigateEvent) {
+        if (event.navigationType !== "traverse" || !event.canIntercept) return;
+        if (!hasUnsavedChangesRef.current && !loadingRef.current) return;
+        // Intercept the traversal before Chromium starts a document unload.
+        event.preventDefault();
+      } else {
+        if (!guardHistoryEntryRef.current) return;
+        event.stopImmediatePropagation();
+        // Keep the form entry at the top of history before asking.
+        window.history.pushState(
+          { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
+          "",
+          formUrlRef.current
+        );
+        guardHistoryEntryRef.current = true;
+      }
 
       if (loadingRef.current) return;
       if (hasUnsavedChangesRef.current && !window.confirm(warning)) return;
@@ -92,10 +99,18 @@ function NewProgramForm() {
       router.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
-    window.addEventListener("popstate", warnBeforeBack, true);
+    if (supportsNavigateEvent) {
+      navigation.addEventListener("navigate", warnBeforeBack);
+    } else {
+      window.addEventListener("popstate", warnBeforeBack, true);
+    }
     return () => {
       window.removeEventListener("beforeunload", warnBeforeUnload);
-      window.removeEventListener("popstate", warnBeforeBack, true);
+      if (supportsNavigateEvent) {
+        navigation.removeEventListener("navigate", warnBeforeBack);
+      } else {
+        window.removeEventListener("popstate", warnBeforeBack, true);
+      }
     };
   }, [router]);
 
