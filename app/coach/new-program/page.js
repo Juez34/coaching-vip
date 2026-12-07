@@ -5,7 +5,6 @@ import MovementPicker from "../../../components/MovementPicker";
 import { 
   ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History 
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { localDateInputValue } from "../../../lib/sessionCalendar";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../lib/personalRecords";
@@ -24,7 +23,6 @@ function NewProgramForm() {
   const [loading, setLoading] = useState(false);
   const hasUnsavedChangesRef = useRef(false);
   const guardHistoryEntryRef = useRef(false);
-  const pendingGuardNavigationRef = useRef(null);
   const formUrlRef = useRef(null);
   const [showStudentProgress, setShowStudentProgress] = useState(false);
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
@@ -66,14 +64,6 @@ function NewProgramForm() {
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
-      const pendingNavigation = pendingGuardNavigationRef.current;
-      if (pendingNavigation) {
-        event.stopImmediatePropagation();
-        pendingGuardNavigationRef.current = null;
-        guardHistoryEntryRef.current = false;
-        router.push(pendingNavigation);
-        return;
-      }
       if (!guardHistoryEntryRef.current) return;
 
       // Back first consumes a same-URL sentinel. Only proceed to the previous
@@ -370,7 +360,6 @@ function NewProgramForm() {
       hasUnsavedChangesRef.current = false;
       if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
       const destination = `/coach/students/${selectedClientId || selectedStudentId}`;
-      pendingGuardNavigationRef.current = null;
       router.push(destination);
     } catch (err) {
       console.error("Erreur soumission :", err);
@@ -394,14 +383,16 @@ function NewProgramForm() {
       <div className={showStudentProgress ? "min-w-0" : ""}>
       <button
         type="button"
-        onClick={() => {
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
           if (loading) return;
           if (hasUnsavedChangesRef.current && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
           if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-          const destination = selectedClientId || selectedStudentId ? `/coach/students/${selectedClientId || selectedStudentId}` : "/coach";
-          pendingGuardNavigationRef.current = null;
-          router.push(destination);
+          const studentOrClientId = selectedClientId || selectedStudentId || initialClientId || initialStudentId;
+          const destination = studentOrClientId ? `/coach/students/${encodeURIComponent(studentOrClientId)}` : "/coach";
+          window.location.assign(destination);
         }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
       >
