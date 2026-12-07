@@ -25,7 +25,6 @@ function NewProgramForm() {
   loadingRef.current = loading;
   const hasUnsavedChangesRef = useRef(false);
   const guardHistoryEntryRef = useRef(false);
-  const historyRestorePendingRef = useRef(false);
   const formUrlRef = useRef(null);
   const [showStudentProgress, setShowStudentProgress] = useState(false);
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
@@ -58,59 +57,39 @@ function NewProgramForm() {
   useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
     if (!guardHistoryEntryRef.current) {
-      // Keep guard entries above the app-router history state so the first
-      // browser Back cannot skip directly out of the form.
-      for (let index = 0; index < 2; index += 1) {
-        window.history.pushState(
-          { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
-          "",
-          formUrlRef.current
-        );
-      }
+      // Keep one same-document entry above the page we should return to.
+      window.history.pushState(
+        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
+        "",
+        formUrlRef.current
+      );
       guardHistoryEntryRef.current = true;
     }
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
-    const restoreGuardEntry = () => {
-      // Return to the exact protected entry that Back just popped. A new
-      // pushState here can make Next.js rebuild the page and lose form state.
-      historyRestorePendingRef.current = true;
-      window.history.forward();
-    };
     const warnBeforeUnload = (event) => {
       if (!hasUnsavedChangesRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
-      if (historyRestorePendingRef.current) {
-        event.stopImmediatePropagation();
-        historyRestorePendingRef.current = false;
-        guardHistoryEntryRef.current = true;
-        return;
-      }
       if (!guardHistoryEntryRef.current) return;
 
-      // Consume this history step ourselves. Never call history.back() here:
-      // it can traverse a second entry and leave the app.
+      // Re-arm the same-document entry synchronously before Next.js handles
+      // popstate. Cancel therefore leaves the current form mounted and intact.
       event.stopImmediatePropagation();
-      guardHistoryEntryRef.current = false;
-      if (loadingRef.current) {
-        restoreGuardEntry();
-        return;
-      }
-      if (!hasUnsavedChangesRef.current) {
-        if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-        window.location.replace(studentDashboardPathRef.current);
-        return;
-      }
-      if (!window.confirm(warning)) {
-        restoreGuardEntry(event.state);
-        return;
-      }
+      window.history.pushState(
+        { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
+        "",
+        formUrlRef.current
+      );
+      guardHistoryEntryRef.current = true;
+
+      if (loadingRef.current) return;
+      if (hasUnsavedChangesRef.current && !window.confirm(warning)) return;
 
       hasUnsavedChangesRef.current = false;
       if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-      window.location.replace(studentDashboardPathRef.current);
+      router.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
     window.addEventListener("popstate", warnBeforeBack, true);
@@ -118,7 +97,7 @@ function NewProgramForm() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (sourceProgramId) return;
