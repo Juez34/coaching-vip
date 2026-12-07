@@ -110,7 +110,7 @@ export default function RoleNavigation({ role = "student" }) {
   }, []);
 
   useEffect(() => {
-    if (!("setAppBadge" in navigator)) return;
+    if (typeof navigator.setAppBadge !== "function") return;
     const updateBadge = notificationCount > 0
       ? navigator.setAppBadge(notificationCount)
       : navigator.clearAppBadge?.();
