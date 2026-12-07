@@ -21,6 +21,8 @@ function NewProgramForm() {
   const initialScheduledDate = localDateInputValue(searchParams.get("date"));
 
   const [loading, setLoading] = useState(false);
+  const loadingRef = useRef(false);
+  loadingRef.current = loading;
   const hasUnsavedChangesRef = useRef(false);
   const guardHistoryEntryRef = useRef(false);
   const formUrlRef = useRef(null);
@@ -55,8 +57,8 @@ function NewProgramForm() {
   useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
     if (!guardHistoryEntryRef.current) {
-      // Keep two same-URL guard entries so a browser/router history entry
-      // created while mounting cannot send the first Back action out of the app.
+      // Keep guard entries above the app-router history state so the first
+      // browser Back cannot skip directly out of the form.
       for (let index = 0; index < 2; index += 1) {
         window.history.pushState(
           { ...(window.history.state || {}), __coachingVipUnsavedGuard: true },
@@ -67,6 +69,14 @@ function NewProgramForm() {
       guardHistoryEntryRef.current = true;
     }
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
+    const restoreGuardEntry = (state) => {
+      window.history.pushState(
+        { ...(state || window.history.state || {}), __coachingVipUnsavedGuard: true },
+        "",
+        formUrlRef.current || window.location.href
+      );
+      guardHistoryEntryRef.current = true;
+    };
     const warnBeforeUnload = (event) => {
       if (!hasUnsavedChangesRef.current) return;
       event.preventDefault();
@@ -75,40 +85,24 @@ function NewProgramForm() {
     const warnBeforeBack = (event) => {
       if (!guardHistoryEntryRef.current) return;
 
-      // Back first consumes a same-URL sentinel. Only proceed to the previous
-      // page after the user confirms, or immediately when the form is clean.
+      // Consume this history step ourselves. Never call history.back() here:
+      // it can traverse a second entry and leave the app.
+      event.stopImmediatePropagation();
       guardHistoryEntryRef.current = false;
+      if (loadingRef.current) {
+        restoreGuardEntry(event.state);
+        return;
+      }
       if (!hasUnsavedChangesRef.current) {
-        // Never replay the browser's Back action here: the preceding history
-        // entry can be another copy of this form or an external page. Navigate
-        // directly to the selected student's dossier instead.
-        event.stopImmediatePropagation();
         if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
         window.location.replace(studentDashboardPathRef.current);
         return;
       }
-      if (loading) {
-        event.stopImmediatePropagation();
-        window.history.pushState(
-          { ...(event.state || {}), __coachingVipUnsavedGuard: true },
-          "",
-          formUrlRef.current || window.location.href
-        );
-        guardHistoryEntryRef.current = true;
-        return;
-      }
       if (!window.confirm(warning)) {
-        event.stopImmediatePropagation();
-        window.history.pushState(
-          { ...(event.state || {}), __coachingVipUnsavedGuard: true },
-          "",
-          formUrlRef.current || window.location.href
-        );
-        guardHistoryEntryRef.current = true;
+        restoreGuardEntry(event.state);
         return;
       }
 
-      event.stopImmediatePropagation();
       hasUnsavedChangesRef.current = false;
       if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
       window.location.replace(studentDashboardPathRef.current);
@@ -119,7 +113,7 @@ function NewProgramForm() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, [loading, router]);
+  }, []);
 
   useEffect(() => {
     if (sourceProgramId) return;
