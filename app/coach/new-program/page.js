@@ -75,8 +75,12 @@ function NewProgramForm() {
       // page after the user confirms, or immediately when the form is clean.
       guardHistoryEntryRef.current = false;
       if (!hasUnsavedChangesRef.current) {
+        // Never replay the browser's Back action here: the preceding history
+        // entry can be another copy of this form or an external page. Navigate
+        // directly to the selected student's dossier instead.
         event.stopImmediatePropagation();
-        window.history.back();
+        if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
+        window.location.replace(studentDashboardPathRef.current);
         return;
       }
       if (loading) {
@@ -415,7 +419,7 @@ function NewProgramForm() {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} onChangeCapture={markUnsavedChanges} className="space-y-6">
+      <form onSubmit={handleSubmit} onInputCapture={markUnsavedChanges} onChangeCapture={markUnsavedChanges} className="space-y-6">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div>
             <label className="block text-xs font-bold uppercase text-slate-400 mb-1.5">
