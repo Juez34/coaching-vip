@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react";
 import { supabase } from "../../../../../lib/supabase";
 import { ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, AlertCircle } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +16,15 @@ function EditProgramForm() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  savingRef.current = saving;
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const hasUnsavedChangesRef = useRef(false);
+  const markUnsavedChanges = () => {
+    hasUnsavedChangesRef.current = true;
+    setHasUnsavedChanges(true);
+  };
+  const guardHistoryEntryRef = useRef(false);
   const editUrlRef = useRef(null);
   const [isLocked, setIsLocked] = useState(false);
   const [isStudentCreated, setIsStudentCreated] = useState(false);
@@ -24,21 +32,63 @@ function EditProgramForm() {
   const [scheduledDate, setScheduledDate] = useState("");
   const [studentId, setStudentId] = useState(null);
   const [clientId, setClientId] = useState(null);
+  const studentDashboardPathRef = useRef("/coach");
+  studentDashboardPathRef.current = studentId || clientId
+    ? `/coach/students/${encodeURIComponent(clientId || studentId)}`
+    : "/coach";
   const [students, setStudents] = useState([]);
   const [studentRecords, setStudentRecords] = useState({});
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([]);
 
-  useEffect(() => {
-    if (!hasUnsavedChanges || saving || isLocked) return undefined;
+  useLayoutEffect(() => {
+    if (loading || isLocked) return undefined;
     editUrlRef.current = window.location.href;
-    const warnBeforeUnload = (event) => { event.preventDefault(); event.returnValue = ""; };
-    const warnBeforeBack = (event) => {
-      if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) {
-        event.stopImmediatePropagation();
-        event.preventDefault();
-        window.history.pushState({}, "", editUrlRef.current || window.location.href);
+    if (!guardHistoryEntryRef.current) {
+      // Install a stable guard after the session is loaded. Two entries absorb
+      // any intermediate App Router history state before the dossier route.
+      for (let index = 0; index < 2; index += 1) {
+        window.history.pushState(
+          { ...(window.history.state || {}), __coachingVipEditGuard: true },
+          "",
+          editUrlRef.current
+        );
       }
+      guardHistoryEntryRef.current = true;
+    }
+    const restoreGuardEntry = (state) => {
+      window.history.pushState(
+        { ...(state || window.history.state || {}), __coachingVipEditGuard: true },
+        "",
+        editUrlRef.current || window.location.href
+      );
+      guardHistoryEntryRef.current = true;
+    };
+    const warnBeforeUnload = (event) => {
+      if (!hasUnsavedChangesRef.current || savingRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const warnBeforeBack = (event) => {
+      if (!guardHistoryEntryRef.current) return;
+      event.stopImmediatePropagation();
+      guardHistoryEntryRef.current = false;
+      if (savingRef.current) {
+        restoreGuardEntry(event.state);
+        return;
+      }
+      if (!hasUnsavedChangesRef.current) {
+        window.location.replace(studentDashboardPathRef.current);
+        return;
+      }
+      if (!window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) {
+        restoreGuardEntry(event.state);
+        return;
+      }
+
+      hasUnsavedChangesRef.current = false;
+      setHasUnsavedChanges(false);
+      window.location.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
     window.addEventListener("popstate", warnBeforeBack, true);
@@ -46,7 +96,7 @@ function EditProgramForm() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, [hasUnsavedChanges, saving, isLocked]);
+  }, [loading, isLocked]);
 
   async function fetchProgramData() {
     try {
@@ -244,6 +294,7 @@ function EditProgramForm() {
         if (insertErr) throw insertErr;
       }
 
+      hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
       router.refresh();
       router.push(`/coach/students/${clientId || studentId}`);
@@ -296,7 +347,7 @@ function EditProgramForm() {
           </Link>
         </div>
       ) : (
-      <form onSubmit={handleSubmit} onChangeCapture={() => setHasUnsavedChanges(true)} onClickCapture={(event) => { if (event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
+      <form onSubmit={handleSubmit} onInputCapture={markUnsavedChanges} onChangeCapture={markUnsavedChanges} onClickCapture={(event) => { if (event.target.closest('button[type="button"]')) markUnsavedChanges(); }} className="space-y-6">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
             {isStudentCreated ? (
               <div className="rounded-xl border border-violet-400/25 bg-violet-400/5 px-3.5 py-3 text-xs text-violet-100">
