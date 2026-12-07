@@ -40,6 +40,11 @@ function NewProgramForm() {
   const [scheduledDate, setScheduledDate] = useState(initialScheduledDate);
   const [selectedStudentId, setSelectedStudentId] = useState(initialStudentId || "");
   const [selectedClientId, setSelectedClientId] = useState(initialClientId || "");
+  const studentDashboardPathRef = useRef("/coach");
+  const currentStudentOrClientId = selectedClientId || selectedStudentId || initialClientId || initialStudentId;
+  studentDashboardPathRef.current = currentStudentOrClientId
+    ? `/coach/students/${encodeURIComponent(currentStudentOrClientId)}`
+    : "/coach";
   const [selectedStudentRecords, setSelectedStudentRecords] = useState({});
   const [movementHistory, setMovementHistory] = useState({});
   const [openMovementHistory, setOpenMovementHistory] = useState(null);
@@ -97,7 +102,8 @@ function NewProgramForm() {
 
       event.stopImmediatePropagation();
       hasUnsavedChangesRef.current = false;
-      window.history.back();
+      if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
+      window.location.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
     window.addEventListener("popstate", warnBeforeBack, true);
@@ -359,8 +365,7 @@ function NewProgramForm() {
 
       hasUnsavedChangesRef.current = false;
       if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-      const destination = `/coach/students/${selectedClientId || selectedStudentId}`;
-      router.push(destination);
+      window.location.assign(studentDashboardPathRef.current);
     } catch (err) {
       console.error("Erreur soumission :", err);
       alert(err.message || "Erreur lors de la création de la séance.");
@@ -390,9 +395,7 @@ function NewProgramForm() {
           if (hasUnsavedChangesRef.current && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
           if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
-          const studentOrClientId = selectedClientId || selectedStudentId || initialClientId || initialStudentId;
-          const destination = studentOrClientId ? `/coach/students/${encodeURIComponent(studentOrClientId)}` : "/coach";
-          window.location.assign(destination);
+          window.location.assign(studentDashboardPathRef.current);
         }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
       >
@@ -464,7 +467,7 @@ function NewProgramForm() {
               id="scheduled-at"
               label="Date prévue"
               value={scheduledDate}
-              onChange={setScheduledDate}
+              onChange={(value) => { setScheduledDate(value); markUnsavedChanges(); }}
               placeholder="Choisir une date"
             />
             <p className="mt-1.5 text-[11px] text-slate-500">La séance apparaîtra dans l’agenda à cette date.</p>
