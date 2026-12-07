@@ -755,7 +755,7 @@ function NewProgramForm() {
       </form>
       </div>
       {showStudentProgress && (
-        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:max-h-[calc(100vh-var(--vip-nav-height)-2rem)] lg:overflow-y-auto ${progressColumnClass}`}>
+        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky ${progressColumnClass}`}>
           <header className="mb-4 border-b border-slate-700/70 pb-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Suivi en parallèle</p>
             <h2 className="mt-1 text-lg font-black text-white">{students.find((student) => student.id === (selectedClientId || selectedStudentId))?.full_name || "Élève sélectionné"}</h2>
@@ -807,7 +807,7 @@ function NewProgramForm() {
         </aside>
       )}
       {showPreviousSessions && (
-        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky lg:max-h-[calc(100vh-var(--vip-nav-height)-2rem)] lg:overflow-y-auto ${sessionsColumnClass}`}>
+        <aside className={`vip-calendar-shell min-w-0 rounded-2xl border border-slate-800 p-4 sm:p-5 lg:sticky ${sessionsColumnClass}`}>
           <header className="mb-4 border-b border-slate-700/70 pb-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-sky-300">Repères avant la séance</p>
             <h2 className="mt-1 flex items-center gap-2 text-lg font-black text-white"><ClipboardList className="h-5 w-5 text-sky-300" />Séances récentes</h2>
