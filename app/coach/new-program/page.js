@@ -25,6 +25,7 @@ function NewProgramForm() {
   loadingRef.current = loading;
   const hasUnsavedChangesRef = useRef(false);
   const guardHistoryEntryRef = useRef(false);
+  const historyRestorePendingRef = useRef(false);
   const formUrlRef = useRef(null);
   const [showStudentProgress, setShowStudentProgress] = useState(false);
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
@@ -69,13 +70,11 @@ function NewProgramForm() {
       guardHistoryEntryRef.current = true;
     }
     const warning = "Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?";
-    const restoreGuardEntry = (state) => {
-      window.history.pushState(
-        { ...(state || window.history.state || {}), __coachingVipUnsavedGuard: true },
-        "",
-        formUrlRef.current || window.location.href
-      );
-      guardHistoryEntryRef.current = true;
+    const restoreGuardEntry = () => {
+      // Return to the exact protected entry that Back just popped. A new
+      // pushState here can make Next.js rebuild the page and lose form state.
+      historyRestorePendingRef.current = true;
+      window.history.forward();
     };
     const warnBeforeUnload = (event) => {
       if (!hasUnsavedChangesRef.current) return;
@@ -83,6 +82,12 @@ function NewProgramForm() {
       event.returnValue = "";
     };
     const warnBeforeBack = (event) => {
+      if (historyRestorePendingRef.current) {
+        event.stopImmediatePropagation();
+        historyRestorePendingRef.current = false;
+        guardHistoryEntryRef.current = true;
+        return;
+      }
       if (!guardHistoryEntryRef.current) return;
 
       // Consume this history step ourselves. Never call history.back() here:
@@ -90,7 +95,7 @@ function NewProgramForm() {
       event.stopImmediatePropagation();
       guardHistoryEntryRef.current = false;
       if (loadingRef.current) {
-        restoreGuardEntry(event.state);
+        restoreGuardEntry();
         return;
       }
       if (!hasUnsavedChangesRef.current) {
