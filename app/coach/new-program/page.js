@@ -3,7 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "r
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
 import { 
-  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History, CalendarDays, ClipboardList 
+  ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History, CalendarDays, ClipboardList, ChevronDown, ChevronUp 
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -32,6 +32,7 @@ function NewProgramForm() {
   const [mobilePanel, setMobilePanel] = useState("creation");
   const [showPreviousSessions, setShowPreviousSessions] = useState(false);
   const [previousSessions, setPreviousSessions] = useState([]);
+  const [expandedPreviousSessionId, setExpandedPreviousSessionId] = useState(null);
   const [loadingPreviousSessions, setLoadingPreviousSessions] = useState(false);
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
   const [trackedMovements, setTrackedMovements] = useState([]);
@@ -260,7 +261,7 @@ function NewProgramForm() {
       if (selectedClientId) filters.push(`coach_client_id.eq.${selectedClientId}`);
       const { data: programs, error: programsError } = await supabase
         .from("programs")
-        .select("id, title, created_at, scheduled_at, user_id, student_id, coach_client_id, exercises(id, name, sets, reps, order_index)")
+        .select("id, title, created_at, scheduled_at, user_id, student_id, coach_client_id, exercises(id, name, sets, reps, target_weight, coach_comment, order_index)")
         .or(filters.join(","))
         .order("created_at", { ascending: false })
         .limit(40);
@@ -283,13 +284,20 @@ function NewProgramForm() {
           .sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at))[0] || null;
         const date = log?.completed_at || log?.created_at || program.scheduled_at || program.created_at;
         const exercises = [...(program.exercises || [])].sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
+        let rawPerformances = log?.actual_performances;
+        if (typeof rawPerformances === "string") {
+          try { rawPerformances = JSON.parse(rawPerformances); } catch { rawPerformances = []; }
+        }
+        const actualPerformances = Array.isArray(rawPerformances)
+          ? rawPerformances
+          : rawPerformances && typeof rawPerformances === "object" ? Object.values(rawPerformances) : [];
         return {
           id: program.id,
           title: program.title || "Séance",
           date,
           completed: Boolean(log),
           status: log ? (log.coach_reviewed ? "Réalisée · revue" : "À relire") : "À venir",
-          href: log ? `/coach/history/program/${program.id}` : `/coach/programs/${program.id}/edit`,
+          actualPerformances,
           exercises,
         };
       });
@@ -309,7 +317,7 @@ function NewProgramForm() {
           date: log.completed_at || log.created_at,
           completed: true,
           status: log.coach_reviewed ? "Réalisée · revue" : "À relire",
-          href: `/coach/history/${log.id}`,
+          actualPerformances: performances,
           exercises,
         });
       }
@@ -825,28 +833,73 @@ function NewProgramForm() {
             <ol className="space-y-3">
               {previousSessions.map((session) => (
                 <li key={session.id}>
-                  <Link href={session.href} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-700/80 bg-slate-950/60 p-3 transition hover:border-sky-400/50 hover:bg-slate-900/80">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-xs font-bold text-white">{session.title}</h3>
-                        <p className="mt-1 text-[10px] text-slate-400">{session.date ? new Date(session.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "Date inconnue"}</p>
+                  <article className="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/60 transition hover:border-sky-400/40">
+                    <button
+                      type="button"
+                      aria-expanded={expandedPreviousSessionId === session.id}
+                      aria-controls={`previous-session-${session.id}`}
+                      onClick={() => setExpandedPreviousSessionId((current) => current === session.id ? null : session.id)}
+                      className="block w-full p-3 text-left"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-xs font-bold text-white">{session.title}</h3>
+                          <p className="mt-1 text-[10px] text-slate-400">{session.date ? new Date(session.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "Date inconnue"}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${session.completed ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-amber-400/25 bg-amber-400/10 text-amber-300"}`}>{session.status}</span>
+                          {expandedPreviousSessionId === session.id ? <ChevronUp className="h-4 w-4 text-sky-300" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+                        </div>
                       </div>
-                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold ${session.completed ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" : "border-amber-400/25 bg-amber-400/10 text-amber-300"}`}>{session.status}</span>
-                    </div>
-                    {session.exercises.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {session.exercises.slice(0, 5).map((exercise, index) => (
-                          <span key={exercise.id || `${exercise.name}-${index}`} className={`rounded-md border px-2 py-1 text-[10px] ${session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-blue-400/20 bg-blue-500/10 text-blue-100"}`}>
-                            <strong>{exercise.name}</strong>{session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 && <span className="ml-1 rounded bg-violet-400/15 px-1 text-[8px] font-black text-violet-200">Superset</span>}{exercise.sets && exercise.reps ? <span className="ml-1 text-slate-400">{exercise.sets}×{exercise.reps}</span> : ""}
-                          </span>
-                        ))}
-                        {session.exercises.length > 5 && <span className="self-center text-[10px] text-slate-500">+{session.exercises.length - 5}</span>}
+                      {session.exercises.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {session.exercises.slice(0, 5).map((exercise, index) => (
+                            <span key={exercise.id || `${exercise.name}-${index}`} className={`rounded-md border px-2 py-1 text-[10px] ${session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 ? "border-violet-400/30 bg-violet-500/10 text-violet-100" : "border-blue-400/20 bg-blue-500/10 text-blue-100"}`}>
+                              <strong>{exercise.name}</strong>{session.exercises.filter((item) => item.order_index === exercise.order_index).length > 1 && <span className="ml-1 rounded bg-violet-400/15 px-1 text-[8px] font-black text-violet-200">Superset</span>}{exercise.sets && exercise.reps ? <span className="ml-1 text-slate-400">{exercise.sets}×{exercise.reps}</span> : ""}
+                            </span>
+                          ))}
+                          {session.exercises.length > 5 && <span className="self-center text-[10px] text-slate-500">+{session.exercises.length - 5}</span>}
+                        </div>
+                      ) : <p className="mt-2 text-[10px] text-slate-500">Aucun exercice renseigné</p>}
+                      <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">{expandedPreviousSessionId === session.id ? "Masquer le détail" : session.completed ? "Dérouler le résumé" : "Voir le contenu prévu"}</span>
+                    </button>
+                    {expandedPreviousSessionId === session.id && (
+                      <div id={`previous-session-${session.id}`} className="space-y-2 border-t border-slate-800 bg-slate-900/50 p-3">
+                        {session.completed && session.actualPerformances?.length ? session.actualPerformances.map((performance, index) => {
+                          const name = String(performance?.name || session.exercises.find((exercise) => String(exercise.id) === String(performance?.exercise_id))?.name || `Exercice ${index + 1}`);
+                          const prescribed = session.exercises.find((exercise) => String(exercise.id) === String(performance?.exercise_id) || normalizeMovementName(exercise.name) === normalizeMovementName(name));
+                          const sets = Array.isArray(performance?.sets) ? performance.sets : [];
+                          return (
+                            <div key={performance?.exercise_id || `${name}-${index}`} className="rounded-lg border border-slate-700 bg-slate-950/70 p-2.5">
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <strong className="text-xs text-white">{name}</strong>
+                                {prescribed && <span className="text-[10px] text-slate-400">Prévu : {prescribed.sets} × {prescribed.reps}{prescribed.target_weight ? ` · ${prescribed.target_weight} kg` : ""}</span>}
+                              </div>
+                              {sets.length ? (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {sets.map((set, setIndex) => (
+                                    <span key={setIndex} className={`rounded-md border px-2 py-1 text-[10px] ${set.completed ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-100" : "border-slate-700 bg-slate-900 text-slate-300"}`}>
+                                      Série {set.set_index || setIndex + 1} · {set.reps || "—"} reps{set.weight ? ` · ${set.weight} kg` : ""}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : <p className="mt-2 text-[10px] text-slate-400">Aucun détail de série enregistré.</p>}
+                              {performance?.comment && <p className="mt-2 whitespace-pre-wrap text-[10px] text-slate-400">{performance.comment}</p>}
+                            </div>
+                          );
+                        }) : session.exercises.length ? session.exercises.map((exercise, index) => (
+                          <div key={exercise.id || `${exercise.name}-${index}`} className="rounded-lg border border-slate-700 bg-slate-950/70 p-2.5">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <strong className="text-xs text-white">{exercise.name}</strong>
+                              <span className="text-[10px] text-slate-400">Prévu : {exercise.sets || "—"} × {exercise.reps || "—"}{exercise.target_weight ? ` · ${exercise.target_weight} kg` : ""}</span>
+                            </div>
+                            {exercise.coach_comment && <p className="mt-1 whitespace-pre-wrap text-[10px] text-slate-400">{exercise.coach_comment}</p>}
+                            {session.completed && exercise.sets && <p className="mt-1 text-[10px] text-slate-500">${exercise.sets} série(s) réalisées</p>}
+                          </div>
+                        )) : <p className="text-[10px] text-slate-400">Aucun détail de séance disponible.</p>}
                       </div>
-                    ) : (
-                      <p className="mt-2 text-[10px] text-slate-500">Séance réalisée</p>
                     )}
-                    <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">{session.completed ? "Ouvrir le résumé dans un nouvel onglet →" : "Ouvrir la séance dans un nouvel onglet →"}</span>
-                  </Link>
+                  </article>
                 </li>
               ))}
             </ol>
