@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
-import { Menu, X, LayoutDashboard, UserRound, Users, Dumbbell, LogOut, ChevronDown, Search, Inbox, UserPlus, Bell, BellRing } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserRound, Users, Dumbbell, LogOut, ChevronDown, Search, Inbox, UserPlus, Bell, BellRing, Settings } from "lucide-react";
 
 const ROLE_ITEMS = {
   admin: [
@@ -16,6 +16,8 @@ const ROLE_ITEMS = {
     { label: "Mes élèves", href: "/coach", icon: Users },
     { label: "Trouver un élève", href: "/coach/students/search", icon: UserPlus },
     { label: "Demandes reçues", href: "/coach/requests", icon: Inbox },
+    { label: "Catalogue de mouvements", href: "/coach/settings/movements", icon: Dumbbell },
+    { label: "Réglages", href: "/coach/settings", icon: Settings },
     { label: "Mon profil", href: "/coach/profile", icon: UserRound },
   ],
   student: [
@@ -23,6 +25,7 @@ const ROLE_ITEMS = {
     { label: "Mes séances", href: "/client", icon: Dumbbell },
     { label: "Trouver un coach", href: "/client/coaches", icon: Search },
     { label: "Mes demandes", href: "/client/requests", icon: Inbox },
+    { label: "Réglages", href: "/client/settings", icon: Settings },
     { label: "Mon profil", href: "/client/profile", icon: UserRound },
   ],
 };
@@ -48,56 +51,74 @@ export default function RoleNavigation({ role = "student" }) {
 
   useEffect(() => {
     let active = true;
-    const loadPendingCount = async () => {
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData?.user) return;
-      const user = authData.user;
-      const { data: requests } = await supabase.rpc("list_coaching_requests");
+    const loadNotifications = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const [profileResult, requestResult] = await Promise.all([
+        supabase.from("profiles").select("notifications_preferences").eq("id", user.id).maybeSingle(),
+        supabase.rpc("list_coaching_requests"),
+      ]);
       if (!active) return;
-      setPendingCount((requests || []).filter((item) => item.receiver_id === user.id && item.status === "pending").length);
+      const preferences = profileResult.data?.notifications_preferences || {};
+      const bellEnabled = (category) => preferences[category]?.bell !== false;
+      const incomingRequests = (requestResult.data || []).filter((item) => item.receiver_id === user.id && item.status === "pending");
+      setPendingCount(incomingRequests.length);
+      const next = incomingRequests.filter(() => bellEnabled("requests")).map((item) => ({
+        id: "request-" + item.id,
+        title: "Demande de " + (item.sender_name || (role === "coach" ? "un élève" : "un coach")),
+        detail: "Nouvelle demande de mise en relation",
+        date: item.created_at,
+        href: role === "coach" ? "/coach/requests" : "/client/requests",
+        category: "requests",
+      }));
       if (role === "student") {
         const [{ data: programs }, { data: logs }] = await Promise.all([
           supabase.from("programs").select("id,title,scheduled_at").or("student_id.eq." + user.id + ",user_id.eq." + user.id).order("scheduled_at", { ascending: true }).limit(50),
-          supabase.from("workout_logs").select("program_id").eq("user_id", user.id).eq("status", "completed")
+          supabase.from("workout_logs").select("program_id").eq("user_id", user.id).eq("status", "completed"),
         ]);
         const completed = new Set((logs || []).map((item) => String(item.program_id)));
-        const pending = (programs || []).filter((item) => !completed.has(String(item.id)));
-        if (active) {
-          setNotificationCount(pending.length);
-          setNotifications(pending.map((item) => ({ id: item.id, title: item.title || "Séance à réaliser", date: item.scheduled_at, href: "/client/workout/" + item.id })));
-        }
+        if (bellEnabled("sessions")) (programs || []).filter((item) => !completed.has(String(item.id))).forEach((item) => next.push({
+          id: "session-" + item.id,
+          title: item.title || "Séance à réaliser",
+          detail: "Séance à réaliser",
+          date: item.scheduled_at,
+          href: "/client/workout/" + item.id,
+          category: "sessions",
+        }));
       } else if (role === "coach") {
-        const [{ data: logs }, { count, error: countError }] = await Promise.all([
-          supabase.from("workout_logs").select("id,program_id,user_id,completed_at").eq("coach_reviewed", false).order("completed_at", { ascending: false }).limit(50),
-          supabase.from("workout_logs").select("id", { count: "exact", head: true }).eq("coach_reviewed", false)
-        ]);
+        const { data: logs } = await supabase.from("workout_logs").select("id,program_id,user_id,completed_at").eq("coach_reviewed", false).order("completed_at", { ascending: false }).limit(50);
         const programIds = [...new Set((logs || []).map((item) => item.program_id).filter(Boolean))];
         const userIds = [...new Set((logs || []).map((item) => item.user_id).filter(Boolean))];
         const [{ data: programs }, { data: profiles }] = await Promise.all([
           programIds.length ? supabase.from("programs").select("id,title").in("id", programIds) : Promise.resolve({ data: [] }),
-          userIds.length ? supabase.from("profiles").select("id,full_name").in("id", userIds) : Promise.resolve({ data: [] })
+          userIds.length ? supabase.from("profiles").select("id,full_name").in("id", userIds) : Promise.resolve({ data: [] }),
         ]);
         const byProgram = new Map((programs || []).map((item) => [String(item.id), item]));
         const byProfile = new Map((profiles || []).map((item) => [String(item.id), item.full_name]));
-        if (active) {
-          if (!countError) setNotificationCount(count || 0);
-          setNotifications((logs || []).map((item) => ({
-            id: item.id,
-            title: byProgram.get(String(item.program_id))?.title || "Séance réalisée",
-            student: byProfile.get(String(item.user_id)) || "Élève",
-            date: item.completed_at,
-            href: "/coach/history/program/" + item.program_id
-          })));
-        }
+        if (bellEnabled("sessions")) (logs || []).forEach((item) => next.push({
+          id: "log-" + item.id,
+          title: byProgram.get(String(item.program_id))?.title || "Séance réalisée",
+          detail: (byProfile.get(String(item.user_id)) || "Élève") + " · à relire",
+          date: item.completed_at,
+          href: "/coach/history/program/" + item.program_id,
+          category: "sessions",
+        }));
       }
+      if (!active) return;
+      next.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+      setNotifications(next);
+      setNotificationCount(next.length);
     };
-    loadPendingCount();
-    const onFocus = () => loadPendingCount();
-    const interval = window.setInterval(loadPendingCount, 60000);
+    loadNotifications();
+    const onFocus = () => loadNotifications();
+    const onPreferencesChanged = () => loadNotifications();
+    const interval = window.setInterval(loadNotifications, 60000);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("coaching-notification-preferences-updated", onPreferencesChanged);
     return () => {
       active = false;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("coaching-notification-preferences-updated", onPreferencesChanged);
       window.clearInterval(interval);
     };
   }, [role]);
@@ -206,7 +227,7 @@ export default function RoleNavigation({ role = "student" }) {
         </Link>
 
         <div className="relative flex items-center gap-2" ref={menuRef}>
-          {role !== "admin" && <button type="button" onClick={() => { setNotificationsOpen((value) => !value); setOpen(false); }} aria-expanded={notificationsOpen} aria-label={"Notifications (" + notificationCount + ")"} title={role === "coach" ? "Séances réalisées à relire" : "Séances à faire"} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
+          {role !== "admin" && <button type="button" onClick={() => { setNotificationsOpen((value) => !value); setOpen(false); }} aria-expanded={notificationsOpen} aria-label={"Notifications (" + notificationCount + ")"} title=Séances et demandes reçues className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
             <Bell className="h-4 w-4" />
             {notificationCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-amber-400 px-1.5 py-0.5 text-center text-[10px] font-black text-slate-950">{notificationCount > 99 ? "99+" : notificationCount}</span>}
           </button>}
@@ -223,7 +244,7 @@ export default function RoleNavigation({ role = "student" }) {
             <div className="max-h-[70vh] overflow-y-auto p-2">
               {notifications.length ? notifications.map((item) => <Link key={item.id} href={item.href} onClick={() => setNotificationsOpen(false)} className="block rounded-xl px-3 py-3 hover:bg-slate-800">
                 <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
-                {role === "coach" && <span className="mt-0.5 block text-xs text-amber-300">{item.student} · à relire</span>}
+                {item.detail && <span className="mt-0.5 block text-xs text-amber-300">{item.detail}</span>}
                 {item.date && <span className="mt-0.5 block text-xs text-slate-400">{new Date(item.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>}
               </Link>) : <p className="px-3 py-5 text-center text-sm text-slate-400">Aucune notification.</p>}
             </div>
