@@ -1,9 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
-import { 
-
-} from "lucide-react";
+import { Loader2, Users, ChevronRight, ShieldCheck, UserPlus, Search, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getWhatsAppUrl } from "../../lib/whatsapp";
