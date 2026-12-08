@@ -33,13 +33,14 @@ export default function NotificationSettings({ role }) {
   useEffect(() => {
     let active = true;
     async function load() {
-      const [{ data: { user } }, { data }] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from("profiles").select("notifications_preferences").maybeSingle(),
-      ]);
+      const { data: authData } = await supabase.auth.getUser();
+      const user = authData?.user;
       if (!user) { router.replace("/"); return; }
+      const { data, error } = await supabase.from("profiles")
+        .select("notifications_preferences").eq("id", user.id).maybeSingle();
       if (!active) return;
       setUserId(user.id);
+      if (error) setMessage("Impossible de charger les préférences : " + error.message);
       const saved = data?.notifications_preferences;
       if (saved && typeof saved === "object") {
         setPreferences({
