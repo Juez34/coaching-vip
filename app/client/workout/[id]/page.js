@@ -5,6 +5,7 @@ import { Check, ArrowLeft, Timer, Play, Loader2, ChevronRight, MessageSquare, Du
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails } from "../../../../lib/exerciseFormat";
+import { sendPushNotificationSignal } from "../../../../lib/pushNotifications";
 
 export default function WorkoutSessionPage() {
   // Récupération de l'ID du programme depuis l'URL dynamique
@@ -224,6 +225,7 @@ export default function WorkoutSessionPage() {
       ]);
 
       if (error) throw error;
+      await sendPushNotificationSignal("session_completed", programId);
       if (timerStorageKey) {
         try {
           localStorage.removeItem(timerStorageKey);
