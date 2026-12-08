@@ -23,12 +23,21 @@ self.addEventListener("notificationclick", (event) => {
   const destination = new URL(event.notification.data?.url || "/", self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const client of windows) {
-      if (new URL(client.url).origin === self.location.origin) {
-        if ("navigate" in client) await client.navigate(destination);
-        return client.focus();
-      }
+    const existingAppWindow = windows.find((client) => {
+      try { return new URL(client.url).origin === self.location.origin; } catch { return false; }
+    });
+
+    // Ouvre la destination sans détourner l’onglet déjà ouvert (qui peut contenir
+    // un formulaire non enregistré) et utilise toujours le client renvoyé par openWindow.
+    try {
+      const openedWindow = await self.clients.openWindow(destination);
+      if (openedWindow) return await openedWindow.focus();
+    } catch (error) {
+      console.warn("Impossible d’ouvrir la destination de la notification :", error);
     }
-    return self.clients.openWindow(destination);
+
+    // Certains navigateurs refusent une nouvelle fenêtre; on garde alors l’application accessible.
+    if (existingAppWindow) return await existingAppWindow.focus();
+    return undefined;
   })());
 });
