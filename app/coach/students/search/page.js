@@ -48,7 +48,7 @@ export default function FindStudentsPage() {
     setBusyId(studentId);
     setError("");
     setNotice("");
-    const { error: requestError } = await supabase.rpc("create_coaching_request", { target_user_id: studentId });
+    const { data: requestId, error: requestError } = await supabase.rpc("create_coaching_request", { target_user_id: studentId });
     if (requestError) {
       setError(requestError.message === "Request already pending"
         ? "Une demande est déjà en attente pour cet élève."
@@ -56,6 +56,17 @@ export default function FindStudentsPage() {
           ? "Vous êtes déjà relié à cet élève."
           : "Impossible d'envoyer la demande. " + requestError.message);
     } else {
+      if (requestId) {
+        void supabase.auth.getSession().then(({ data }) => {
+          const token = data?.session?.access_token;
+          if (!token) return;
+          return fetch("/api/push/notify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+            body: JSON.stringify({ event: "request_created", requestId }),
+          });
+        }).catch(() => {});
+      }
       setNotice("Demande envoyée. L'élève pourra l'accepter ou la refuser depuis « Mes demandes ».");
       await loadStudents(search);
     }
