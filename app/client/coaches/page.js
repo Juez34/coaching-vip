@@ -56,7 +56,7 @@ export default function FindCoachesPage() {
     setBusyId(coachId);
     setError("");
     setNotice("");
-    const { error: requestError } = await supabase.rpc("create_coaching_request", { target_user_id: coachId });
+    const { data: requestId, error: requestError } = await supabase.rpc("create_coaching_request", { target_user_id: coachId });
     if (requestError) {
       setError(requestError.message === "Request already pending"
         ? "Une demande est déjà en attente pour ce coach."
@@ -64,6 +64,17 @@ export default function FindCoachesPage() {
           ? "Vous êtes déjà relié à ce coach."
           : "Impossible d'envoyer la demande. " + requestError.message);
     } else {
+      if (requestId) {
+        void supabase.auth.getSession().then(({ data }) => {
+          const token = data?.session?.access_token;
+          if (!token) return;
+          return fetch("/api/push/notify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+            body: JSON.stringify({ event: "request_created", requestId }),
+          });
+        }).catch(() => {});
+      }
       setNotice("Demande envoyée. Vous pourrez suivre sa réponse dans « Mes demandes ».");
       await loadCoaches(search);
     }
