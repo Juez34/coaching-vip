@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react";
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
+import ExerciseVideoLinksEditor from "../../../components/ExerciseVideoLinksEditor";
 import { 
   ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History, CalendarDays, ClipboardList, ChevronDown, ChevronUp 
 } from "lucide-react";
@@ -58,7 +59,7 @@ function NewProgramForm() {
   const [movementHistory, setMovementHistory] = useState({});
   const [openMovementHistory, setOpenMovementHistory] = useState(null);
   const [exercises, setExercises] = useState([
-    { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
+    { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: null }
   ]);
 
   useLayoutEffect(() => {
@@ -164,7 +165,7 @@ function NewProgramForm() {
       if (!initialClientId) setSelectedClientId(data.coach_client_id || "");
       const sourceExercises = (data.exercises || []).sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
       const counts = sourceExercises.reduce((acc, exercise) => ({ ...acc, [exercise.order_index]: (acc[exercise.order_index] || 0) + 1 }), {});
-      setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment, order_index }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "", superset_group: counts[order_index] > 1 ? `group-${order_index}` : null })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }]);
+      setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment, video_links, order_index }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "", video_links: Array.isArray(video_links) ? video_links : [], superset_group: counts[order_index] > 1 ? `group-${order_index}` : null })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: null }]);
     };
     loadSourceProgram();
   }, [sourceProgramId, initialStudentId]);
@@ -347,7 +348,7 @@ function NewProgramForm() {
     markUnsavedChanges();
     setExercises([
       ...exercises,
-      { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }
+      { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: null }
     ]);
   };
 
@@ -357,7 +358,7 @@ function NewProgramForm() {
     const updated = [...exercises];
     updated[index] = { ...updated[index], superset_group: group };
     const lastIndex = updated.reduce((last, exercise, current) => exercise.superset_group === group ? current : last, index);
-    updated.splice(lastIndex + 1, 0, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: group });
+    updated.splice(lastIndex + 1, 0, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: group });
     setExercises(updated);
   };
 
@@ -444,6 +445,7 @@ function NewProgramForm() {
           reps: exo.reps ? String(exo.reps) : "10",
           target_weight: isSpecial ? null : exo.target_weight ? String(exo.target_weight) : null,
           coach_comment: exo.coach_comment ? exo.coach_comment.trim() : null,
+          video_links: exo.video_links?.length ? exo.video_links : [],
           order_index
         };
       });
@@ -676,6 +678,8 @@ function NewProgramForm() {
                     </div>}
                   </div>}
                 </div>
+
+                <div className="sm:col-span-2"><ExerciseVideoLinksEditor links={exo.video_links || []} onChange={(links) => handleExerciseChange(index, "video_links", links)} /></div>
 
                 {isTabata ? <div><label className="block text-[10px] font-bold uppercase text-fuchsia-200 mb-1">Nombre de tours</label><input type="number" min="1" value={exo.sets} onChange={(e) => handleExerciseChange(index, "sets", e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" /></div> : !isSpecial && <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
