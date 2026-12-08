@@ -2,13 +2,20 @@ self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() || "" }; }
   const destination = payload.data?.url || "/";
-  event.waitUntil(self.registration.showNotification(payload.title || "Coaching VIP", {
-    body: payload.body || "Tu as une nouvelle notification.",
-    icon: payload.icon || "/icons/coaching-vip-192.png",
-    badge: payload.badge || "/icons/coaching-vip-192.png",
-    tag: destination,
-    data: { url: destination },
-  }));
+  event.waitUntil((async () => {
+    // L’API de badge peut fonctionner dans un service worker (notamment sur iOS).
+    // Android Chromium badge déjà l’icône de la PWA à partir des notifications visibles.
+    if ("setAppBadge" in self.navigator) {
+      try { await self.navigator.setAppBadge(); } catch {}
+    }
+    await self.registration.showNotification(payload.title || "Coaching VIP", {
+      body: payload.body || "Tu as une nouvelle notification.",
+      icon: payload.icon || "/icons/coaching-vip-192.png",
+      badge: payload.badge || "/icons/coaching-vip-192.png",
+      tag: destination,
+      data: { url: destination },
+    });
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
