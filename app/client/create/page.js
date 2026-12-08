@@ -151,7 +151,8 @@ export default function ClientCreateWorkoutPage() {
   const handleCreatePersonalWorkout = async (e) => {
     e.preventDefault();
     if (editId && isLocked) return alert("Cette séance a déjà été réalisée et ne peut plus être modifiée.");
-    if (!title.trim()) return alert("Le titre de la séance est obligatoire.");
+    const titleDate = sessionDate ? new Date(`${sessionDate}T12:00:00`) : new Date();
+    const resolvedTitle = title.trim() || `Séance du ${titleDate.toLocaleDateString("fr-FR")}`;
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
@@ -162,7 +163,7 @@ export default function ClientCreateWorkoutPage() {
         if (latestLogs?.length) { setIsLocked(true); alert("Cette séance a déjà été réalisée et ne peut plus être modifiée."); return; }
       }
       const programValues = {
-        title: title.trim(), coach_note: coachNote.trim() || null,
+        title: resolvedTitle, coach_note: coachNote.trim() || null,
         scheduled_at: sessionDate ? new Date(sessionDate + "T12:00:00").toISOString() : null,
         visible_coach_ids: selectedCoachIds,
       };
@@ -243,15 +244,15 @@ export default function ClientCreateWorkoutPage() {
         {/* Infos principales */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
           <div>
-            <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Titre de la séance *</label>
+            <label className="block text-xs font-bold uppercase text-slate-400 mb-1">Titre de la séance</label>
             <input
               type="text"
               placeholder="Ex: Leg Day personnel, Haut du corps..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-xs text-white focus:outline-none focus:border-amber-400"
-              required
             />
+            <p className="mt-1 text-[11px] text-slate-500">Si tu laisses ce champ vide, le titre sera rempli avec la date de la séance.</p>
           </div>
 
           <div>
