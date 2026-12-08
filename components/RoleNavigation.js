@@ -227,7 +227,7 @@ export default function RoleNavigation({ role = "student" }) {
         </Link>
 
         <div className="relative flex items-center gap-2" ref={menuRef}>
-          {role !== "admin" && <button type="button" onClick={() => { setNotificationsOpen((value) => !value); setOpen(false); }} aria-expanded={notificationsOpen} aria-label={"Notifications (" + notificationCount + ")"} title=Séances et demandes reçues className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
+          {role !== "admin" && <button type="button" onClick={() => { setNotificationsOpen((value) => !value); setOpen(false); }} aria-expanded={notificationsOpen} aria-label={"Notifications (" + notificationCount + ")"} title="Notifications de séances et de demandes" className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:text-amber-300">
             <Bell className="h-4 w-4" />
             {notificationCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-amber-400 px-1.5 py-0.5 text-center text-[10px] font-black text-slate-950">{notificationCount > 99 ? "99+" : notificationCount}</span>}
           </button>}
