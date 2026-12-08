@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import  from "lucide-react";
+import { Bell, BellRing, Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 const DEFAULTS = {
