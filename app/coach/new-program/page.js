@@ -12,6 +12,7 @@ import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECO
 import DatePickerField from "../../../components/DatePickerField";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../lib/exerciseFormat";
 import { collectSessionProgressRows, groupProgressByMovement, normalizeMovementName } from "../../../lib/sessionProgress";
+import { sendPushNotificationSignal } from "../../../lib/pushNotifications";
 
 function NewProgramForm() {
   const router = useRouter();
@@ -449,6 +450,7 @@ function NewProgramForm() {
         throw new Error(`Erreur exercices: ${exoErr.message}`);
       }
 
+      await sendPushNotificationSignal("session_created", program.id);
       hasUnsavedChangesRef.current = false;
       if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
       window.location.assign(studentDashboardPathRef.current);
@@ -478,9 +480,9 @@ function NewProgramForm() {
     : showBothSidePanels
       ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(400px,1.4fr)_minmax(0,0.8fr)]"
       : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]";
-  const creationColumnClass = `${mobilePanel === "creation" ? "" : "hidden lg:block"} ${showAnySidePanel ? `min-w-0 ${showBothSidePanels ? "lg:order-2" : "lg:order-1"}` : ""}`;
+  const creationColumnClass = `${mobilePanel === "creation" ? "" : "hidden lg:block"} ${showAnySidePanel ? `min-w-0 ${showBothSidePanels || showPreviousSessions ? "lg:order-2" : "lg:order-1"}` : ""}`;
   const progressColumnClass = `${showBothSidePanels ? "lg:order-3" : "lg:order-2"} vip-sticky-below-nav ${mobilePanel === "progress" ? "" : "hidden lg:block"}`;
-  const sessionsColumnClass = `${showBothSidePanels ? "lg:order-1" : "lg:order-2"} vip-sticky-below-nav ${mobilePanel === "sessions" ? "" : "hidden lg:block"}`;
+  const sessionsColumnClass = `lg:order-1 vip-sticky-below-nav ${mobilePanel === "sessions" ? "" : "hidden lg:block"}`;
   const mobileTabClass = (panel) => `flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-bold transition ${mobilePanel === panel ? "bg-amber-400 text-slate-950" : "text-slate-300 hover:bg-slate-800"}`;
 
   return (
@@ -516,12 +518,14 @@ function NewProgramForm() {
           </span>
           <h1 className="text-2xl font-black text-white mt-2">Créer une séance</h1>
         </div>
-        <div className="hidden flex-wrap gap-2 lg:flex">
-          <button type="button" onClick={() => setShowPreviousSessions((current) => !current)} aria-pressed={showPreviousSessions} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showPreviousSessions ? "border-sky-300/50 bg-sky-400/15 text-sky-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-sky-400/40 hover:text-sky-200"}`}>
-            <CalendarDays className="h-4 w-4" />{showPreviousSessions ? "Masquer l’historique" : "Séances précédentes"}
+        <div className="hidden items-center gap-2 lg:flex" aria-label="Panneaux complémentaires">
+          <button type="button" role="switch" aria-checked={showPreviousSessions} aria-label="Afficher l’historique des séances" onClick={() => setShowPreviousSessions((current) => !current)} className={`group inline-flex min-h-12 items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition ${showPreviousSessions ? "border-sky-300/40 bg-sky-400/10 text-sky-100 shadow-[0_0_24px_-12px_rgba(56,189,248,.7)]" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-sky-300/40"}`}>
+            <CalendarDays className="h-4 w-4 text-sky-300" /><span className="text-xs font-bold">Historique</span>
+            <span aria-hidden="true" className={`relative h-6 w-11 rounded-full border transition-colors ${showPreviousSessions ? "border-sky-300 bg-sky-400/70" : "border-slate-600 bg-slate-800"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${showPreviousSessions ? "translate-x-[1.25rem]" : "translate-x-0.5"}`} /></span>
           </button>
-          <button type="button" onClick={() => setShowStudentProgress((current) => !current)} aria-pressed={showStudentProgress} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${showStudentProgress ? "border-amber-300/50 bg-amber-400/15 text-amber-200" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-400/40 hover:text-amber-200"}`}>
-            <History className="h-4 w-4" />{showStudentProgress ? "Masquer le suivi" : "Suivi de l’élève"}
+          <button type="button" role="switch" aria-checked={showStudentProgress} aria-label="Afficher le suivi de l’élève" onClick={() => setShowStudentProgress((current) => !current)} className={`group inline-flex min-h-12 items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition ${showStudentProgress ? "border-amber-300/40 bg-amber-400/10 text-amber-100 shadow-[0_0_24px_-12px_rgba(251,191,36,.7)]" : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-amber-300/40"}`}>
+            <History className="h-4 w-4 text-amber-300" /><span className="text-xs font-bold">Suivi élève</span>
+            <span aria-hidden="true" className={`relative h-6 w-11 rounded-full border transition-colors ${showStudentProgress ? "border-amber-300 bg-amber-400/70" : "border-slate-600 bg-slate-800"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${showStudentProgress ? "translate-x-[1.25rem]" : "translate-x-0.5"}`} /></span>
           </button>
         </div>
       </div>
@@ -821,7 +825,7 @@ function NewProgramForm() {
             <ol className="space-y-3">
               {previousSessions.map((session) => (
                 <li key={session.id}>
-                  <Link href={session.href} className="block rounded-xl border border-slate-700/80 bg-slate-950/60 p-3 transition hover:border-sky-400/50 hover:bg-slate-900/80">
+                  <Link href={session.href} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-700/80 bg-slate-950/60 p-3 transition hover:border-sky-400/50 hover:bg-slate-900/80">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate text-xs font-bold text-white">{session.title}</h3>
@@ -841,7 +845,7 @@ function NewProgramForm() {
                     ) : (
                       <p className="mt-2 text-[10px] text-slate-500">Séance réalisée</p>
                     )}
-                    <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">Ouvrir le résumé →</span>
+                    <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">{session.completed ? "Ouvrir le résumé dans un nouvel onglet →" : "Ouvrir la séance dans un nouvel onglet →"}</span>
                   </Link>
                 </li>
               ))}

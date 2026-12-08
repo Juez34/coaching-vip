@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
-import { Menu, X, LayoutDashboard, UserRound, Users, Dumbbell, LogOut, ChevronDown, Search, Inbox, UserPlus, Bell } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserRound, Users, Dumbbell, LogOut, ChevronDown, Search, Inbox, UserPlus, Bell, BellRing } from "lucide-react";
 
 const ROLE_ITEMS = {
   admin: [
@@ -27,6 +27,11 @@ const ROLE_ITEMS = {
   ],
 };
 
+function base64UrlToBytes(value) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+}
+
 export default function RoleNavigation({ role = "student" }) {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -34,6 +39,9 @@ export default function RoleNavigation({ role = "student" }) {
   const [notificationCount, setNotificationCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [pushStatus, setPushStatus] = useState("checking");
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState("");
   const menuRef = useRef(null);
   const router = useRouter();
   const items = ROLE_ITEMS[role] || ROLE_ITEMS.student;
@@ -117,6 +125,64 @@ export default function RoleNavigation({ role = "student" }) {
     Promise.resolve(updateBadge).catch(() => {});
   }, [notificationCount]);
 
+  useEffect(() => {
+    let active = true;
+    const inspectPushSubscription = async () => {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        if (active) setPushStatus("unavailable");
+        return;
+      }
+      try {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        const subscription = await registration?.pushManager.getSubscription();
+        if (active) setPushStatus(subscription ? "enabled" : Notification.permission === "denied" ? "blocked" : "disabled");
+      } catch {
+        if (active) setPushStatus("unavailable");
+      }
+    };
+    inspectPushSubscription();
+    return () => { active = false; };
+  }, []);
+
+  const handlePushToggle = async () => {
+    if (pushStatus === "unavailable" || pushStatus === "blocked" || pushBusy) return;
+    setPushBusy(true);
+    setPushMessage("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Reconnecte-toi pour modifier les notifications.");
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const existing = await registration.pushManager.getSubscription();
+      if (existing) {
+        const response = await fetch("/api/push/subscriptions", { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ endpoint: existing.endpoint }) });
+        if (!response.ok) throw new Error("Impossible de désactiver les notifications.");
+        await existing.unsubscribe();
+        setPushStatus("disabled");
+        setPushMessage("Notifications désactivées sur cet appareil.");
+      } else {
+        if (!process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY) throw new Error("Les notifications push ne sont pas encore configurées.");
+        const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+        if (permission !== "granted") {
+          setPushStatus(permission === "denied" ? "blocked" : "disabled");
+          setPushMessage("Autorise les notifications dans les réglages du navigateur.");
+          return;
+        }
+        const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY) });
+        const response = await fetch("/api/push/subscriptions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify(subscription.toJSON()) });
+        if (!response.ok) {
+          await subscription.unsubscribe();
+          throw new Error("Impossible d’enregistrer cet appareil pour les notifications.");
+        }
+        setPushStatus("enabled");
+        setPushMessage("Notifications activées sur cet appareil.");
+      }
+    } catch (error) {
+      setPushMessage(error?.message || "Les notifications n’ont pas pu être activées.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
   const handleSignOut = async () => {
     setSigningOut(true);
     const { error } = await supabase.auth.signOut();
@@ -146,6 +212,14 @@ export default function RoleNavigation({ role = "student" }) {
           </button>}
           {notificationsOpen && <section className="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl shadow-black/50" aria-label="Liste des notifications">
             <div className="border-b border-slate-800 px-4 py-3"><p className="text-sm font-bold text-white">Notifications</p><p className="text-xs text-slate-400">{role === "coach" ? "Séances réalisées à relire" : "Séances à faire"}</p></div>
+            {role !== "admin" && <div className="border-b border-slate-800 px-3 py-3">
+              <button type="button" onClick={handlePushToggle} disabled={pushBusy || pushStatus === "checking" || pushStatus === "unavailable" || pushStatus === "blocked"} aria-pressed={pushStatus === "enabled"} className="flex w-full items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-left text-xs font-semibold text-slate-100 transition hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-60">
+                <BellRing className="h-4 w-4 shrink-0 text-amber-300" />
+                <span className="flex-1">{pushBusy ? "Mise à jour…" : pushStatus === "enabled" ? "Désactiver les notifications push" : pushStatus === "blocked" ? "Notifications bloquées par le navigateur" : pushStatus === "unavailable" ? "Notifications indisponibles sur cet appareil" : "Activer les notifications push"}</span>
+                {pushStatus === "enabled" && <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />}
+              </button>
+              {pushMessage && <p role="status" className="px-1 pt-2 text-[11px] text-slate-400">{pushMessage}</p>}
+            </div>}
             <div className="max-h-[70vh] overflow-y-auto p-2">
               {notifications.length ? notifications.map((item) => <Link key={item.id} href={item.href} onClick={() => setNotificationsOpen(false)} className="block rounded-xl px-3 py-3 hover:bg-slate-800">
                 <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
