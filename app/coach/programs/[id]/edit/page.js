@@ -8,6 +8,7 @@ import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 import DatePickerField from "../../../../../components/DatePickerField";
 import MovementPicker from "../../../../../components/MovementPicker";
 import ExerciseVideoLinksEditor from "../../../../../components/ExerciseVideoLinksEditor";
+import { normalizeExerciseVideoLinks } from "../../../../../lib/exerciseVideoLinks";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../../../lib/exerciseFormat";
 
@@ -290,7 +291,7 @@ function EditProgramForm() {
           reps: ex.reps ? String(ex.reps) : "10",
           target_weight: isSpecial ? null : ex.target_weight ? String(ex.target_weight) : null,
           coach_comment: ex.coach_comment?.trim() || null,
-          video_links: ex.video_links?.length ? ex.video_links : [],
+          video_links: normalizeExerciseVideoLinks(ex.video_links),
           order_index,
         }; });
 
