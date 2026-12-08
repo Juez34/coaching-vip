@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { localDateInputValue } from "../../../../../lib/sessionCalendar";
 import DatePickerField from "../../../../../components/DatePickerField";
 import MovementPicker from "../../../../../components/MovementPicker";
+import ExerciseVideoLinksEditor from "../../../../../components/ExerciseVideoLinksEditor";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../../../lib/exerciseFormat";
 
@@ -162,6 +163,7 @@ function EditProgramForm() {
               reps: ex.reps,
               target_weight: ex.target_weight || "",
               coach_comment: ex.coach_comment || "",
+              video_links: Array.isArray(ex.video_links) ? ex.video_links : [],
               superset_group: orderCounts[ex.order_index] > 1 ? `group-${ex.order_index}` : null,
             }))
           : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]
@@ -178,7 +180,7 @@ function EditProgramForm() {
   }, [programId]);
 
   const handleAddExercise = () => {
-    setExercises([...exercises, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: null }]);
+    setExercises([...exercises, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: null }]);
   };
 
   const handleAddSupersetExercise = (index) => {
@@ -186,7 +188,7 @@ function EditProgramForm() {
     const updated = [...exercises];
     updated[index] = { ...updated[index], superset_group: group };
     const lastIndex = updated.reduce((last, exercise, current) => exercise.superset_group === group ? current : last, index);
-    updated.splice(lastIndex + 1, 0, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", superset_group: group });
+    updated.splice(lastIndex + 1, 0, { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: group });
     setExercises(updated);
   };
 
@@ -288,6 +290,7 @@ function EditProgramForm() {
           reps: ex.reps ? String(ex.reps) : "10",
           target_weight: isSpecial ? null : ex.target_weight ? String(ex.target_weight) : null,
           coach_comment: ex.coach_comment?.trim() || null,
+          video_links: ex.video_links?.length ? ex.video_links : [],
           order_index,
         }; });
 
@@ -465,6 +468,7 @@ function EditProgramForm() {
                       <input type="text" placeholder="Ex: 60" value={ex.target_weight || ""} onChange={(e) => handleExerciseChange(index, "target_weight", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-400" />
                       {findPersonalRecord(ex.name, studentRecords)?.weight && <button type="button" onClick={() => handleExerciseChange(index, "target_weight", String(findPersonalRecord(ex.name, studentRecords).weight))} className="mt-1.5 text-[10px] font-bold text-amber-300">Utiliser le record ({findPersonalRecord(ex.name, studentRecords).weight} kg)</button>}
                     </div>}
+                    <div className="sm:col-span-3"><ExerciseVideoLinksEditor links={ex.video_links || []} onChange={(links) => handleExerciseChange(index, "video_links", links)} /></div>
                     <div className="sm:col-span-3">
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Consignes / Commentaires du coach</label>
                       <textarea rows={3} placeholder="Ex: Tempo 3-0-1, bien contrôler la descente." value={ex.coach_comment || ""} onChange={(e) => handleExerciseChange(index, "coach_comment", e.target.value)} className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-white resize-y focus:outline-none focus:border-amber-400" />
