@@ -894,7 +894,7 @@ function NewProgramForm() {
                               <span className="text-[10px] text-slate-400">Prévu : {exercise.sets || "—"} × {exercise.reps || "—"}{exercise.target_weight ? ` · ${exercise.target_weight} kg` : ""}</span>
                             </div>
                             {exercise.coach_comment && <p className="mt-1 whitespace-pre-wrap text-[10px] text-slate-400">{exercise.coach_comment}</p>}
-                            {session.completed && exercise.sets && <p className="mt-1 text-[10px] text-slate-500">${exercise.sets} série(s) réalisées</p>}
+                            {session.completed && exercise.sets && <p className="mt-1 text-[10px] text-slate-500">{exercise.sets} série(s) réalisées</p>}
                           </div>
                         )) : <p className="text-[10px] text-slate-400">Aucun détail de séance disponible.</p>}
                       </div>
