@@ -46,5 +46,15 @@ export default function StudentWorkoutExportPage() {
 
   const filename = useMemo(() => {
     const { program, profile, log } = state;
+    if (!program) return "coaching_vip_seance";
+    const name = profile?.last_name && profile?.first_name ? `${slug(profile.last_name)}_${slug(profile.first_name)}` : slug(profile?.full_name);
+    const date = localDateInputValue(log?.completed_at || log?.created_at || program.scheduled_at || program.created_at) || "sans_date";
+    return `${name}_${date}`;
+  }, [state]);
+
+  if (state.loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-amber-400" /></div>;
+  if (state.error || !state.program) return <main className="min-h-screen bg-slate-950 p-6 text-sm text-rose-300">{state.error || "Séance introuvable."}</main>;
+
+  const { program, profile, log } = state;
   return <WorkoutExportDocument program={program} student={profile} workoutLog={log} filename={filename} backHref={log ? `/client/history/${programId}` : "/client"} exportLabel="Imprimer / enregistrer en PDF" />;
 }
