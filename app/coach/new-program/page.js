@@ -3,6 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "r
 import { supabase } from "../../../lib/supabase";
 import MovementPicker from "../../../components/MovementPicker";
 import ExerciseVideoLinksEditor from "../../../components/ExerciseVideoLinksEditor";
+import { normalizeExerciseVideoLinks } from "../../../lib/exerciseVideoLinks";
 import { 
   ArrowLeft, ArrowUp, ArrowDown, Loader2, Plus, Trash2, Dumbbell, Save, MessageSquare, History, CalendarDays, ClipboardList, ChevronDown, ChevronUp 
 } from "lucide-react";
@@ -445,7 +446,7 @@ function NewProgramForm() {
           reps: exo.reps ? String(exo.reps) : "10",
           target_weight: isSpecial ? null : exo.target_weight ? String(exo.target_weight) : null,
           coach_comment: exo.coach_comment ? exo.coach_comment.trim() : null,
-          video_links: exo.video_links?.length ? exo.video_links : [],
+          video_links: normalizeExerciseVideoLinks(exo.video_links),
           order_index
         };
       });
