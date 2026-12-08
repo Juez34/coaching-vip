@@ -5,6 +5,7 @@ import { Check, ArrowLeft, Timer, Play, Loader2, ChevronRight, MessageSquare, Du
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails } from "../../../../lib/exerciseFormat";
+import { normalizeExerciseVideoLinks } from "../../../../lib/exerciseVideoLinks";
 import { sendPushNotificationSignal } from "../../../../lib/pushNotifications";
 
 export default function WorkoutSessionPage() {
@@ -336,6 +337,11 @@ export default function WorkoutSessionPage() {
                 💡 {ex.coach_comment}
               </p>
             )}
+            {normalizeExerciseVideoLinks(ex.video_links).length > 0 && <div className="flex flex-wrap gap-2 pt-0.5">
+              {normalizeExerciseVideoLinks(ex.video_links).map((video, videoIndex) => <a key={`${video.url}-${videoIndex}`} href={video.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-400/5 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 transition hover:border-sky-300/50 hover:bg-sky-400/10">
+                <Play className="h-3 w-3" />{video.label || (normalizeExerciseVideoLinks(ex.video_links).length > 1 ? `Vidéo ${videoIndex + 1}` : "Voir la vidéo")}
+              </a>)}
+            </div>}
 
             {isStarted && (
               <div className="space-y-2 pt-2 border-t border-slate-800/80">

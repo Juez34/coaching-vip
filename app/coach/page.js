@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { 
-  Loader2, Users, ChevronRight, ShieldCheck, UserPlus, Search, Dumbbell, MessageCircle 
+
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -104,9 +104,6 @@ export default function CoachDashboardPage() {
           <div className="flex flex-wrap gap-2">
             <Link href="/coach/students/new" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-black text-slate-950 shadow-lg shadow-amber-950/20 transition hover:bg-amber-300">
               <UserPlus className="h-4 w-4" /> Ajouter un élève
-            </Link>
-            <Link href="/coach/settings/movements" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-slate-950/45 px-4 py-2.5 text-xs font-bold text-white backdrop-blur transition hover:border-amber-300/40">
-              <Dumbbell className="h-4 w-4 text-amber-300" /> Catalogue
             </Link>
           </div>
         </div>

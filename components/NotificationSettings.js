@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, Dumbbell, Loader2, Settings2 } from "lucide-react";
+import { Bell, BellRing, Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 const DEFAULTS = {
@@ -20,7 +19,7 @@ function base64UrlToBytes(value) {
   return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 }
 
-export default function NotificationSettings({ role }) {
+export default function NotificationSettings() {
   const router = useRouter();
   const [userId, setUserId] = useState(null);
   const [preferences, setPreferences] = useState(DEFAULTS);
@@ -162,10 +161,5 @@ export default function NotificationSettings({ role }) {
       </div>
     </section>
 
-    {role === "coach" && <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-      <div className="flex items-start gap-3"><Settings2 className="mt-0.5 h-5 w-5 text-amber-300" /><div className="flex-1"><h2 className="text-sm font-bold text-white">Catalogue du coach</h2><p className="mt-1 text-xs leading-relaxed text-slate-400">Organisez vos mouvements et catégories utilisés dans les séances et le suivi.</p>
-        <Link href="/coach/settings/movements" className="mt-4 inline-flex items-center gap-2 rounded-xl border border-amber-400/30 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-400/10"><Dumbbell className="h-4 w-4" />Gérer le catalogue</Link>
-      </div></div>
-    </section>}
   </div></main>;
 }
