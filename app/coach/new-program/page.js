@@ -825,7 +825,7 @@ function NewProgramForm() {
             <ol className="space-y-3">
               {previousSessions.map((session) => (
                 <li key={session.id}>
-                  <Link href={session.href} className="block rounded-xl border border-slate-700/80 bg-slate-950/60 p-3 transition hover:border-sky-400/50 hover:bg-slate-900/80">
+                  <Link href={session.href} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-700/80 bg-slate-950/60 p-3 transition hover:border-sky-400/50 hover:bg-slate-900/80">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate text-xs font-bold text-white">{session.title}</h3>
@@ -845,7 +845,7 @@ function NewProgramForm() {
                     ) : (
                       <p className="mt-2 text-[10px] text-slate-500">Séance réalisée</p>
                     )}
-                    <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">Ouvrir le résumé →</span>
+                    <span className="mt-2 block text-[9px] font-bold uppercase tracking-wide text-sky-300">{session.completed ? "Ouvrir le résumé dans un nouvel onglet →" : "Ouvrir la séance dans un nouvel onglet →"}</span>
                   </Link>
                 </li>
               ))}
