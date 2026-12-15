@@ -371,7 +371,7 @@ export default function ChristmasPenguin3D({ mode, direction = 1 }) {
       gl.deleteProgram(program);
     };
 
-    if (mode === "static") {
+    if (mode === "static" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       renderFrame(0);
       return cleanup;
     }
