@@ -10,6 +10,8 @@ const flakes = [
 export default function ChristmasDecor() {
   return (
     <div className="vip-christmas-decor" aria-hidden="true">
+      <img className="vip-christmas-corner" src="/christmas-fir-corner.webp" alt="" />
+      <img className="vip-christmas-penguin" src="/christmas-penguin.webp" alt="" />
       <div className="vip-christmas-snow">
         {flakes.map(([left, delay, duration, drift, size], index) => (
           <span
