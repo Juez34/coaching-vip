@@ -257,17 +257,37 @@ export default function ChristmasPenguin3D({ mode, direction = 1 }) {
 
       const time = timestamp / 1000;
       const isTwerk = mode === "twerk";
-      const isDance = mode === "dance" || isTwerk;
+      const isBoogie = mode === "boogie";
+      const isMoonwalk = mode === "moonwalk";
+      const isSpin = mode === "spin";
+      const isDance = mode === "dance" || isTwerk || isBoogie || isMoonwalk || isSpin;
       const isGag = mode === "gag" || mode === "escape";
       const bounce = mode === "static" ? 0 : isTwerk
         ? Math.abs(Math.sin(time * 10)) * 0.1 - 0.05
-        : isDance
-          ? Math.sin(time * 9) * 0.11
-          : Math.sin(time * 7) * 0.035;
-      const hip = isTwerk ? Math.sin(time * 18) * 0.48 : mode === "roam" ? Math.sin(time * 6) * 0.08 : 0;
-      const yaw = isTwerk ? 2.55 + hip : mode === "roam" ? Math.sin(time * 3.2) * 0.18 : 0;
-      const lean = isTwerk ? Math.sin(time * 18) * 0.17 : isDance ? Math.sin(time * 4.5) * 0.08 : 0;
-      const world = compose(0, bounce, 0, lean, yaw, 0, 1, 1, 1);
+        : isSpin
+          ? Math.sin(time * 10) * 0.08
+          : isBoogie
+            ? Math.abs(Math.sin(time * 8)) * 0.085 - 0.025
+            : isMoonwalk
+              ? Math.sin(time * 6) * 0.025
+              : isDance
+                ? Math.sin(time * 9) * 0.11
+                : Math.sin(time * 7) * 0.035;
+      const hip = isTwerk ? Math.sin(time * 18) * 0.48
+        : isBoogie ? Math.sin(time * 5) * 0.22
+          : mode === "roam" ? Math.sin(time * 6) * 0.08 : 0;
+      const yaw = isTwerk ? 2.55 + hip
+        : isSpin ? time * 1.4
+          : isBoogie ? Math.sin(time * 4) * 0.48
+            : isMoonwalk ? -0.16 + Math.sin(time * 2.4) * 0.08
+              : mode === "roam" ? Math.sin(time * 3.2) * 0.18 : 0;
+      const lean = isTwerk ? Math.sin(time * 18) * 0.17
+        : isBoogie ? Math.sin(time * 4.5) * 0.13
+          : isMoonwalk ? 0.16 + Math.sin(time * 5) * 0.04
+            : isSpin ? Math.sin(time * 7) * 0.08
+              : isDance ? Math.sin(time * 4.5) * 0.08 : 0;
+      const drift = isMoonwalk ? Math.sin(time * 2.2) * 0.25 : isBoogie ? Math.sin(time * 4) * 0.06 : 0;
+      const world = compose(drift, bounce, 0, lean, yaw, 0, 1, 1, 1);
       const dark = [0.045, 0.075, 0.105, 1];
       const feather = [0.11, 0.16, 0.21, 1];
       const belly = [0.94, 0.93, 0.87, 1];
@@ -295,16 +315,28 @@ export default function ChristmasPenguin3D({ mode, direction = 1 }) {
         : isDance
           ? Math.sin(time * 10) * 0.62
           : Math.sin(time * 7) * 0.14;
-      const leftWing = isGag ? -1.05 : flap;
-      const rightWing = isGag ? -0.14 : -flap;
+      const leftWing = isGag ? -1.05
+        : isSpin ? 1.05 + Math.sin(time * 8) * 0.12
+          : isMoonwalk ? 0.74 + Math.sin(time * 5) * 0.12
+            : isBoogie ? Math.sin(time * 7) * 0.62 + 0.08 : flap;
+      const rightWing = isGag ? -0.14
+        : isSpin ? -1.05 - Math.sin(time * 8) * 0.12
+          : isMoonwalk ? -0.74 - Math.sin(time * 5) * 0.12
+            : isBoogie ? -Math.sin(time * 7) * 0.62 - 0.08 : -flap;
       part(sphere, world, -0.59, 0.01, 0.04, 0, 0, leftWing, 0.2, 0.56, 0.25, feather);
       part(sphere, world, 0.59, 0.01, 0.04, 0, 0, rightWing, 0.2, 0.56, 0.25, feather);
 
-      const step = mode === "static" ? 0 : isDance
-        ? Math.sin(time * 11) * 0.42
-        : Math.sin(time * 7) * 0.2;
-      part(sphere, world, -0.28, -0.93, 0.11, step, 0, 0.08, 0.23, 0.13, 0.38, orange);
-      part(sphere, world, 0.28, -0.93, 0.11, -step, 0, -0.08, 0.23, 0.13, 0.38, orange);
+      const step = mode === "static" ? 0 : isMoonwalk
+        ? Math.sin(time * 7) * 0.24
+        : isSpin
+          ? Math.sin(time * 9) * 0.5
+          : isDance
+            ? Math.sin(time * 11) * 0.42
+            : Math.sin(time * 7) * 0.2;
+      const leftFootX = isMoonwalk ? -0.28 + Math.sin(time * 7) * 0.12 : -0.28;
+      const rightFootX = isMoonwalk ? 0.28 - Math.sin(time * 7) * 0.12 : 0.28;
+      part(sphere, world, leftFootX, -0.93, 0.11, step, 0, 0.08, 0.23, 0.13, 0.38, orange);
+      part(sphere, world, rightFootX, -0.93, 0.11, -step, 0, -0.08, 0.23, 0.13, 0.38, orange);
 
       // The rounded tail and paired plush shapes read clearly when the bird turns its back to twerk.
       part(sphere, world, 0, -0.47, -0.5, 0, 0, 0, 0.24, 0.2, 0.25, feather);
