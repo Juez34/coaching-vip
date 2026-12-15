@@ -1,4 +1,5 @@
 import "./globals.css";
+import ChristmasDecor from "../components/ChristmasDecor";
 
 export const metadata = {
   title: "Coaching VIP",
@@ -21,6 +22,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="fr">
       <body className="text-slate-100 antialiased min-h-screen">
+        <ChristmasDecor />
         {children}
       </body>
     </html>

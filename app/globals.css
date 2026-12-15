@@ -146,162 +146,46 @@ body {
   }
 }
 
-/* Christmas accents: fixed overlay, always transparent to touches and clicks. */
-.vip-christmas-decor {
-  position: fixed;
-  z-index: 30;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
+
+/* Fêtes de fin d'année : guirlande photo et lumière d'ambiance, sans gêner les contrôles. */
+.vip-christmas-decor { position: fixed; z-index: 30; inset: 0; overflow: hidden; pointer-events: none; }
 .vip-christmas-garland {
-  position: absolute;
-  top: var(--vip-nav-height);
-  left: 0;
-  width: 100%;
-  height: 74px;
-  opacity: 0.72;
+  position: absolute; top: var(--vip-nav-height, 72px); left: 0; display: block;
+  width: 100%; max-height: 184px; height: auto; object-fit: contain; object-position: center top;
+  filter: drop-shadow(0 5px 13px rgba(0, 0, 0, .48));
 }
+.vip-christmas-tree {
+  position: absolute; right: max(-24px, calc((100vw - 1440px) / 2 - 60px));
+  bottom: max(-22px, env(safe-area-inset-bottom)); width: clamp(190px, 23vw, 330px);
+  height: clamp(170px, 25vh, 285px); object-fit: cover; object-position: 34% 26%;
+  opacity: .46; filter: saturate(.82) sepia(.08);
+  -webkit-mask-image: radial-gradient(ellipse at 56% 61%, #000 0%, rgba(0,0,0,.78) 42%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 56% 61%, #000 0%, rgba(0,0,0,.78) 42%, transparent 78%);
+}
+.vip-christmas-snow { position: absolute; inset: 0; overflow: hidden; }
 .vip-christmas-flake {
-  position: absolute;
-  top: -24px;
-  left: var(--flake-left);
-  color: rgba(239, 246, 255, 0.72);
-  font-size: var(--flake-size);
-  line-height: 1;
-  text-shadow: 0 0 10px rgba(208, 225, 255, 0.35);
+  position: absolute; top: -24px; left: var(--flake-left); width: var(--flake-size);
+  height: var(--flake-size); border-radius: 50%; background: rgba(255, 249, 235, .8);
+  box-shadow: 0 0 8px 2px rgba(255, 237, 199, .3);
   animation: vip-christmas-fall var(--flake-duration) linear var(--flake-delay) infinite;
   will-change: transform;
 }
-.vip-christmas-tree {
-  position: absolute;
-  right: max(8px, calc((100vw - 1240px) / 2 - 56px));
-  bottom: max(10px, env(safe-area-inset-bottom));
-  width: 52px;
-  height: 82px;
-  opacity: 0.62;
-  filter: drop-shadow(0 3px 12px rgba(226, 180, 102, 0.22));
-}
 @keyframes vip-christmas-fall {
-  0% { transform: translate3d(0, -3vh, 0) rotate(0deg); opacity: 0; }
-  12% { opacity: 0.78; }
-  85% { opacity: 0.48; }
-  100% { transform: translate3d(var(--flake-drift), 108vh, 0) rotate(240deg); opacity: 0; }
+  0% { transform: translate3d(0, -3vh, 0); opacity: 0; }
+  12% { opacity: .72; } 82% { opacity: .48; }
+  100% { transform: translate3d(var(--flake-drift), 108vh, 0); opacity: 0; }
 }
+body:has(.vip-homepage) .vip-christmas-tree { display: none; }
+body:has(.vip-homepage) .vip-christmas-garland { top: 76px; }
 @media (max-width: 640px) {
-  .vip-christmas-garland { height: 56px; opacity: 0.88; }
-  .vip-christmas-tree { width: 42px; height: 66px; opacity: 0.48; }
-  .vip-christmas-flake { color: rgba(239, 246, 255, 0.58); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vip-christmas-flake { display: none; animation: none; }
-}
-@media print {
-  .vip-christmas-decor { display: none !important; }
-}
-
-
-/* Christmas decorations inspired by SunLab's illuminated fir and glass ornaments. */
-.vip-christmas-decor {
-  position: fixed;
-  z-index: 30;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.vip-christmas-garland {
-  position: absolute;
-  top: var(--vip-nav-height);
-  left: 0;
-  width: 100%;
-  height: clamp(94px, 11vw, 148px);
-  opacity: 0.96;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
-}
-.vip-christmas-flake {
-  position: absolute;
-  top: -24px;
-  left: var(--flake-left);
-  color: rgba(255, 250, 235, 0.78);
-  font-size: var(--flake-size);
-  line-height: 1;
-  text-shadow: 0 0 12px rgba(255, 248, 220, 0.52);
-  animation: vip-christmas-fall var(--flake-duration) linear var(--flake-delay) infinite;
-  will-change: transform;
-}
-.vip-christmas-tree {
-  position: absolute;
-  right: max(8px, calc((100vw - 1240px) / 2 - 68px));
-  bottom: max(10px, env(safe-area-inset-bottom));
-  width: 92px;
-  height: 148px;
-  opacity: 0.92;
-  filter: drop-shadow(0 4px 20px rgba(255, 196, 99, 0.4));
-}
-@keyframes vip-christmas-fall {
-  0% { transform: translate3d(0, -3vh, 0) rotate(0deg); opacity: 0; }
-  12% { opacity: 0.85; }
-  85% { opacity: 0.56; }
-  100% { transform: translate3d(var(--flake-drift), 108vh, 0) rotate(240deg); opacity: 0; }
-}
-
-/* Hanging baubles sit on card borders and never cover their controls. */
-:is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card) {
-  position: relative;
-}
-:is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::before,
-:is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  z-index: 2;
-  width: 22px;
-  height: 44px;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 34px, #fff4cf 0 1px, transparent 2px),
-    radial-gradient(ellipse at 50% 33px, var(--vip-bauble-color, #b83c2e) 0 8px, #f8d78e 8.5px 9.5px, transparent 10px),
-    linear-gradient(90deg, transparent 47%, rgba(229, 194, 125, 0.92) 48% 52%, transparent 53%);
-  filter: drop-shadow(0 2px 6px rgba(255, 196, 99, 0.34));
-}
-:is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::before {
-  left: 14px;
-}
-:is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::after {
-  right: 14px;
-  --vip-bauble-color: #b88632;
-}
-:is(.vip-session-card, .vip-hero)::before { --vip-bauble-color: #b83c2e; }
-:is(.vip-panel, .vip-calendar-shell)::before { --vip-bauble-color: #bd8c3d; }
-
-@media (max-width: 640px) {
-  .vip-christmas-garland {
-    height: 112px;
-    opacity: 0.98;
-  }
+  .vip-christmas-garland { top: var(--vip-nav-height, 68px); max-height: 126px; }
   .vip-christmas-tree {
-    width: 70px;
-    height: 112px;
-    opacity: 0.88;
-    right: 4px;
+    right: -34px; bottom: max(-26px, env(safe-area-inset-bottom)); width: 178px;
+    height: 190px; opacity: .34;
   }
-  .vip-christmas-flake { font-size: calc(var(--flake-size) * 0.78); }
-  .vip-christmas-flake:nth-child(n + 13) { display: none; }
-  :is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::before,
-  :is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::after {
-    width: 20px;
-    height: 38px;
-    background:
-      radial-gradient(ellipse at 50% 30px, #fff4cf 0 1px, transparent 2px),
-      radial-gradient(ellipse at 50% 29px, var(--vip-bauble-color, #b83c2e) 0 7px, #f8d78e 7.5px 8.5px, transparent 9px),
-      linear-gradient(90deg, transparent 47%, rgba(229, 194, 125, 0.92) 48% 52%, transparent 53%);
-  }
+  .vip-christmas-flake { width: calc(var(--flake-size) * .68); height: calc(var(--flake-size) * .68); }
+  .vip-christmas-flake:nth-child(n + 11) { display: none; }
+  body:has(.vip-homepage) .vip-christmas-garland { top: 74px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .vip-christmas-flake { animation: none; }
-}
-@media print {
-  .vip-christmas-decor { display: none !important; }
-  :is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::before,
-  :is(.vip-panel, .vip-hero, .vip-calendar-shell, .vip-session-card)::after { display: none !important; }
-}
+@media (prefers-reduced-motion: reduce) { .vip-christmas-flake { animation: none; } }
+@media print { .vip-christmas-decor { display: none !important; } }

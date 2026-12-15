@@ -47,7 +47,7 @@ export default function Home() {
   if (loading) return <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100"><Loader2 className="h-8 w-8 animate-spin text-[#e68c6b]" /></div>;
 
   return (
-    <main className="relative isolate min-h-screen overflow-hidden bg-[#080b13] text-slate-100">
+    <main className="vip-homepage relative isolate min-h-screen overflow-hidden bg-[#080b13] text-slate-100">
       <div className="pointer-events-none absolute inset-0 bg-[url('/coach-home.webp')] bg-cover bg-[65%_top] opacity-45 sm:opacity-55" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(5,9,17,.98)_0%,rgba(5,9,17,.83)_42%,rgba(5,9,17,.35)_100%)]" />
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(5,9,17,.12)_0%,rgba(5,9,17,.34)_34%,rgba(5,9,17,.9)_58%,#080b13_100%)]" />
