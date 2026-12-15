@@ -172,22 +172,12 @@ body:has(.vip-homepage) .vip-christmas-corner {
 .vip-christmas-penguin {
   position: absolute;
   z-index: 1;
-  --vip-penguin-size: clamp(88px, 8vw, 112px);
-  left: calc(0px - var(--vip-penguin-size));
-  bottom: max(4px, env(safe-area-inset-bottom));
-  width: var(--vip-penguin-size);
-  height: var(--vip-penguin-size);
+  width: 136px;
+  height: 136px;
   object-fit: contain;
   transform-origin: center bottom;
-  animation: vip-penguin-roam 38s linear -4s infinite;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .32));
-}
-@keyframes vip-penguin-roam {
-  0% { left: calc(0px - var(--vip-penguin-size)); transform: scaleX(1); }
-  48% { left: calc(100vw + var(--vip-penguin-size)); transform: scaleX(1); }
-  50% { left: calc(100vw + var(--vip-penguin-size)); transform: scaleX(-1); }
-  98% { left: calc(0px - var(--vip-penguin-size)); transform: scaleX(-1); }
-  100% { left: calc(0px - var(--vip-penguin-size)); transform: scaleX(1); }
+  will-change: left, top, transform;
 }
 .vip-christmas-snow {
   position: absolute;
@@ -216,8 +206,8 @@ body:has(.vip-homepage) .vip-christmas-corner {
   .vip-christmas-corner { width: 168px; opacity: .82; }
   body:has(.vip-homepage) .vip-christmas-corner { width: 168px; }
   .vip-christmas-penguin {
-    --vip-penguin-size: 56px;
-    bottom: -8px;
+    width: 72px;
+    height: 72px;
   }
   .vip-christmas-flake {
     width: calc(var(--flake-size) * .68);
