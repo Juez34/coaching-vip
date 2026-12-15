@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ChristmasPenguin3D from "../../components/ChristmasPenguin3D";
 
 const animations = [
@@ -33,8 +33,69 @@ const animations = [
 
 export default function ChristmasDancePreview() {
   const [selected, setSelected] = useState("boogie");
+  const [gagPhase, setGagPhase] = useState(null);
+  const [gagEscape, setGagEscape] = useState("side");
+  const gagTimers = useRef([]);
   const animation = animations.find((item) => item.id === selected) || animations[0];
   const isDrawing = selected === "illustration";
+
+  useEffect(() => () => {
+    gagTimers.current.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  const stopGag = () => {
+    gagTimers.current.forEach((timer) => window.clearTimeout(timer));
+    gagTimers.current = [];
+    setGagPhase(null);
+  };
+
+  const playGag = (escapeStyle) => {
+    stopGag();
+    setGagEscape(escapeStyle);
+    setGagPhase("knock");
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      try {
+        const context = new AudioContextClass();
+        context.resume().then(() => {
+          [0, 0.28].forEach((offset) => {
+            const start = context.currentTime + offset;
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.type = "sine";
+            oscillator.frequency.setValueAtTime(165, start);
+            oscillator.frequency.exponentialRampToValueAtTime(82, start + 0.13);
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.06, start + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+            oscillator.connect(gain);
+            gain.connect(context.destination);
+            oscillator.start(start);
+            oscillator.stop(start + 0.16);
+          });
+          window.setTimeout(() => context.close().catch(() => {}), 800);
+        }).catch(() => {});
+      } catch {
+        // The visual animation still works if audio is unavailable.
+      }
+    }
+
+    gagTimers.current = [
+      window.setTimeout(() => setGagPhase("gag"), 900),
+      window.setTimeout(() => setGagPhase("escape"), 2600),
+      window.setTimeout(() => setGagPhase("hidden"), 3300),
+      window.setTimeout(() => setGagPhase(null), 9300),
+    ];
+  };
+
+  const visibleMode = gagPhase === "knock" ? "knock"
+    : gagPhase === "gag" ? "gag"
+      : gagPhase === "escape" ? "escape"
+        : selected;
+  const exitTransform = gagPhase !== "escape" ? "translate3d(0,0,0) scale(1)"
+    : gagEscape === "side" ? "translate3d(125vw,0,0) rotate(24deg) scale(.55)"
+      : "translate3d(0,105%,0) rotate(12deg) scale(.55)";
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-7 sm:py-12">
@@ -71,7 +132,7 @@ export default function ChristmasDancePreview() {
                   key={item.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setSelected(item.id)}
+                  onClick={() => { stopGag(); setSelected(item.id); }}
                   className={
                     "rounded-2xl border p-4 text-left transition " +
                     (active
@@ -89,6 +150,23 @@ export default function ChristmasDancePreview() {
                 </button>
               );
             })}
+            <div className="grid gap-2 border-t border-white/10 pt-4 sm:col-span-2 lg:col-span-1">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-400">Gags 3D à comparer</p>
+              <button
+                type="button"
+                onClick={() => playGag("side")}
+                className="rounded-xl border border-[#ee9a78]/35 bg-[#e68c6b]/10 px-3 py-3 text-left text-sm font-bold text-[#ffd5c4] transition hover:bg-[#e68c6b]/20"
+              >
+                Toc toc · doigt · fuite sur le côté
+              </button>
+              <button
+                type="button"
+                onClick={() => playGag("duck")}
+                className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-3 text-left text-sm font-bold text-slate-200 transition hover:bg-white/[.08]"
+              >
+                Toc toc · doigt · cachette par le bas
+              </button>
+            </div>
           </nav>
 
           <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#15171d] shadow-[0_22px_80px_rgba(0,0,0,.4)]">
@@ -104,26 +182,49 @@ export default function ChristmasDancePreview() {
 
             <div className="relative flex min-h-[360px] items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_62%,rgba(228,144,107,.2),transparent_58%),linear-gradient(180deg,#1d2029,#111318)] px-4 py-5 sm:min-h-[470px]">
               <div className="pointer-events-none absolute inset-x-0 bottom-12 mx-auto h-10 w-48 rounded-[50%] bg-black/40 blur-xl" />
-              <div
-                className="relative z-10"
-                style={{ width: "min(68vw, 350px)", height: "min(68vw, 350px)" }}
-              >
-                {isDrawing ? (
-                  <Image
-                    src="/christmas-penguin-twerk.png"
-                    alt="Illustration dessinée du pingouin qui danse"
-                    fill
-                    priority
-                    sizes="(max-width: 640px) 68vw, 350px"
-                    className="object-contain"
-                    style={{ animation: "vip-christmas-twerk .42s ease-in-out infinite", transformOrigin: "center 82%" }}
-                  />
-                ) : (
-                  <ChristmasPenguin3D mode={selected} />
-                )}
-              </div>
+              {gagPhase === "knock" && (
+                <div className="absolute right-6 top-6 z-20 rounded-full border border-white/20 bg-black/70 px-4 py-2 text-sm font-black tracking-[.18em] text-white shadow-lg">
+                  TOC · TOC
+                </div>
+              )}
+              {gagPhase === "hidden" ? (
+                <div className="z-10 max-w-xs text-center">
+                  <div className="text-5xl" aria-hidden="true">🙈</div>
+                  <p className="mt-3 font-bold text-slate-200">Il s’est caché…</p>
+                  <p className="mt-1 text-sm text-slate-400">Il revient dans quelques secondes.</p>
+                </div>
+              ) : (
+                <div
+                  className="relative z-10"
+                  style={{
+                    width: "min(68vw, 350px)",
+                    height: "min(68vw, 350px)",
+                    opacity: gagPhase === "escape" ? 0.7 : 1,
+                    transform: exitTransform,
+                    transition: gagPhase === "escape" ? "transform 650ms cubic-bezier(.55,.02,.9,.42), opacity 650ms ease" : "transform 0ms",
+                  }}
+                >
+                  {isDrawing && !gagPhase ? (
+                    <Image
+                      src="/christmas-penguin-twerk.png"
+                      alt="Illustration dessinée du pingouin qui danse"
+                      fill
+                      priority
+                      sizes="(max-width: 640px) 68vw, 350px"
+                      className="object-contain"
+                      style={{ animation: "vip-christmas-twerk .42s ease-in-out infinite", transformOrigin: "center 82%" }}
+                    />
+                  ) : (
+                    <ChristmasPenguin3D mode={visibleMode} />
+                  )}
+                </div>
+              )}
               <div className="pointer-events-none absolute bottom-5 left-0 right-0 text-center text-xs tracking-wide text-slate-400">
-                Lecture en boucle · sélectionne une autre danse à gauche
+                {gagPhase === "knock" ? "Il toque à la vitre…" :
+                  gagPhase === "gag" ? "Petit geste, grand départ !" :
+                    gagPhase === "escape" ? "Il file se cacher…" :
+                      gagPhase === "hidden" ? "Cachette pendant quelques secondes" :
+                        "Lecture en boucle · sélectionne une autre danse à gauche"}
               </div>
             </div>
 
