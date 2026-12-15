@@ -119,7 +119,7 @@ export default function ChristmasDecor() {
       const context = audioContextRef.current;
       if (!audioUnlockedRef.current || !context || context.state !== "running") return;
       const start = context.currentTime + 0.02;
-      [0, 0.24].forEach((offset) => {
+      [0, 0.24, 0.48].forEach((offset) => {
         playTone(context, 145, start + offset, 0.12, "sine", 0.09, 82);
         playTone(context, 520, start + offset, 0.055, "triangle", 0.025, 300);
       });
@@ -180,14 +180,17 @@ export default function ChristmasDecor() {
     const runGag = () => {
       clearMovement();
       playKnock();
-      const width = Math.min(window.innerWidth * 0.72, window.innerHeight * 0.66, window.innerWidth <= 640 ? 310 : 440);
-      const height = width * 1.12;
+      const width = Math.min(window.innerWidth * 0.94, window.innerHeight * 0.68, window.innerWidth <= 640 ? 360 : 560);
+      const height = width * 1.43;
       const x = Math.max(2, (window.innerWidth - width) / 2);
       const y = Math.max(10, (window.innerHeight - height) / 2);
       updatePenguin({
-        x, y, width, height, direction: 1, duration: 360,
-        mode: "gag", visible: true,
+        x, y, width, height, direction: 1, duration: 0,
+        mode: "knock", visible: true,
       });
+      schedule(() => {
+        updatePenguin({ ...penguinRef.current, mode: "gag", duration: 0 });
+      }, 820, miscTimers);
       schedule(() => {
         const escapeDirection = direction();
         updatePenguin({
@@ -201,7 +204,7 @@ export default function ChristmasDecor() {
           });
           schedule(() => resumeRoaming(), randomBetween(5000, 10000), miscTimers);
         }, 600, miscTimers);
-      }, 1850, miscTimers);
+      }, 2450, miscTimers);
     };
 
     let seasonTimer = null;
@@ -251,6 +254,11 @@ export default function ChristmasDecor() {
 
   const penguinClass = "vip-christmas-penguin vip-christmas-penguin--" + penguin.mode
     + (penguin.mode === "escape" && penguin.direction < 0 ? " vip-christmas-penguin--escape-left" : "");
+  const penguinImage = penguin.mode === "twerk"
+    ? "/christmas-penguin-twerk.png"
+    : penguin.mode === "gag" || penguin.mode === "escape"
+      ? "/christmas-penguin-gesture-smile.svg"
+      : "/christmas-penguin.webp";
 
   return (
     <div className="vip-christmas-decor" aria-hidden="true">
@@ -269,7 +277,11 @@ export default function ChristmasDecor() {
             : "left " + penguin.duration + "ms linear, top " + penguin.duration + "ms linear, width 320ms ease, height 320ms ease, opacity 180ms ease",
         }}
       >
-        <ChristmasPenguin3D mode={penguin.mode} direction={penguin.direction} />
+        {penguin.mode === "dance" ? (
+          <ChristmasPenguin3D mode={penguin.mode} direction={penguin.direction} />
+        ) : (
+          <img className="vip-christmas-penguin-image" src={penguinImage} alt="" draggable="false" />
+        )}
       </div>
       <div className="vip-christmas-snow">
         {flakes.map(([left, delay, duration, drift, size], index) => (
