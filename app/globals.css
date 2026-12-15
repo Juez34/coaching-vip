@@ -147,52 +147,48 @@ body {
 }
 
 
-/* Fêtes de fin d'année : guirlande photo et lumière d'ambiance, sans gêner les contrôles. */
-.vip-christmas-decor { position: fixed; z-index: 30; inset: 0; overflow: hidden; pointer-events: none; }
-.vip-christmas-garland {
-  position: absolute; top: var(--vip-nav-height, 72px); left: 0; display: block;
-  width: 100%; height: 92px; object-fit: cover; object-position: center 54%;
-  filter: drop-shadow(0 5px 13px rgba(0, 0, 0, .48));
+
+/* Flocons légers pour les fêtes, sans recouvrir les contenus ni les contrôles. */
+.vip-christmas-decor {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-body:has(.vip-homepage) .vip-christmas-garland {
-  top: 94px; left: auto; right: 0; width: 52%; height: 92px;
-  object-position: right 54%;
+.vip-christmas-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-.vip-christmas-tree {
-  position: absolute; right: max(-24px, calc((100vw - 1440px) / 2 - 60px));
-  bottom: max(-22px, env(safe-area-inset-bottom)); width: clamp(190px, 23vw, 330px);
-  height: clamp(170px, 25vh, 285px); object-fit: cover; object-position: 34% 26%;
-  opacity: .46; filter: saturate(.82) sepia(.08);
-  -webkit-mask-image: radial-gradient(ellipse at 56% 61%, #000 0%, rgba(0,0,0,.78) 42%, transparent 78%);
-  mask-image: radial-gradient(ellipse at 56% 61%, #000 0%, rgba(0,0,0,.78) 42%, transparent 78%);
-}
-.vip-christmas-snow { position: absolute; inset: 0; overflow: hidden; }
 .vip-christmas-flake {
-  position: absolute; top: -24px; left: var(--flake-left); width: var(--flake-size);
-  height: var(--flake-size); border-radius: 50%; background: rgba(255, 249, 235, .8);
+  position: absolute;
+  top: -24px;
+  left: var(--flake-left);
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 50%;
+  background: rgba(255, 249, 235, .8);
   box-shadow: 0 0 4px 1px rgba(255, 237, 199, .28);
   animation: vip-christmas-fall var(--flake-duration) linear var(--flake-delay) infinite;
   will-change: transform;
 }
 @keyframes vip-christmas-fall {
   0% { transform: translate3d(0, -3vh, 0); opacity: 0; }
-  12% { opacity: .72; } 82% { opacity: .48; }
+  12% { opacity: .72; }
+  82% { opacity: .48; }
   100% { transform: translate3d(var(--flake-drift), 108vh, 0); opacity: 0; }
 }
-body:has(.vip-homepage) .vip-christmas-tree { display: none; }
-body:has(.vip-homepage) .vip-christmas-garland { top: 76px; }
 @media (max-width: 640px) {
-  .vip-christmas-garland { top: var(--vip-nav-height, 68px); height: 76px; }
-  body:has(.vip-homepage) .vip-christmas-garland {
-    top: 76px; right: 0; width: 64%; height: 72px;
+  .vip-christmas-flake {
+    width: calc(var(--flake-size) * .68);
+    height: calc(var(--flake-size) * .68);
   }
-  .vip-christmas-tree {
-    right: -34px; bottom: max(-26px, env(safe-area-inset-bottom)); width: 178px;
-    height: 190px; opacity: .34;
-  }
-  .vip-christmas-flake { width: calc(var(--flake-size) * .68); height: calc(var(--flake-size) * .68); }
   .vip-christmas-flake:nth-child(n + 11) { display: none; }
-  body:has(.vip-homepage) .vip-christmas-garland { top: 76px; }
 }
-@media (prefers-reduced-motion: reduce) { .vip-christmas-flake { animation: none; } }
-@media print { .vip-christmas-decor { display: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .vip-christmas-flake { animation: none; }
+}
+@media print {
+  .vip-christmas-decor { display: none !important; }
+}
