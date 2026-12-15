@@ -260,9 +260,12 @@ export default function ChristmasPenguin3D({ mode, direction = 1 }) {
       const isBoogie = mode === "boogie";
       const isMoonwalk = mode === "moonwalk";
       const isSpin = mode === "spin";
+      const isKnock = mode === "knock";
       const isDance = mode === "dance" || isTwerk || isBoogie || isMoonwalk || isSpin;
       const isGag = mode === "gag" || mode === "escape";
-      const bounce = mode === "static" ? 0 : isTwerk
+      const bounce = mode === "static" ? 0 : isKnock
+        ? Math.abs(Math.sin(time * 20)) * 0.025
+        : isTwerk
         ? Math.abs(Math.sin(time * 10)) * 0.1 - 0.05
         : isSpin
           ? Math.sin(time * 10) * 0.08
@@ -281,8 +284,9 @@ export default function ChristmasPenguin3D({ mode, direction = 1 }) {
           : isBoogie ? Math.sin(time * 4) * 0.48
             : isMoonwalk ? -0.16 + Math.sin(time * 2.4) * 0.08
               : mode === "roam" ? Math.sin(time * 3.2) * 0.18 : 0;
-      const lean = isTwerk ? Math.sin(time * 18) * 0.17
-        : isBoogie ? Math.sin(time * 4.5) * 0.13
+      const lean = isKnock ? -0.12 + Math.sin(time * 20) * 0.045
+        : isTwerk ? Math.sin(time * 18) * 0.17
+          : isBoogie ? Math.sin(time * 4.5) * 0.13
           : isMoonwalk ? 0.16 + Math.sin(time * 5) * 0.04
             : isSpin ? Math.sin(time * 7) * 0.08
               : isDance ? Math.sin(time * 4.5) * 0.08 : 0;
@@ -315,15 +319,17 @@ export default function ChristmasPenguin3D({ mode, direction = 1 }) {
         : isDance
           ? Math.sin(time * 10) * 0.62
           : Math.sin(time * 7) * 0.14;
-      const leftWing = isGag ? -1.05
-        : isSpin ? 1.05 + Math.sin(time * 8) * 0.12
-          : isMoonwalk ? 0.74 + Math.sin(time * 5) * 0.12
-            : isBoogie ? Math.sin(time * 7) * 0.62 + 0.08 : flap;
+      const leftWing = isKnock ? 1.05 + Math.sin(time * 18) * 0.12
+        : isGag ? -1.05
+          : isSpin ? 1.05 + Math.sin(time * 8) * 0.12
+            : isMoonwalk ? 0.74 + Math.sin(time * 5) * 0.12
+              : isBoogie ? Math.sin(time * 7) * 0.62 + 0.08 : flap;
       const rightWing = isGag ? -0.14
         : isSpin ? -1.05 - Math.sin(time * 8) * 0.12
           : isMoonwalk ? -0.74 - Math.sin(time * 5) * 0.12
             : isBoogie ? -Math.sin(time * 7) * 0.62 - 0.08 : -flap;
-      part(sphere, world, -0.59, 0.01, 0.04, 0, 0, leftWing, 0.2, 0.56, 0.25, feather);
+      const leftWingReach = isKnock ? 1.25 + Math.sin(time * 18) * 0.32 : 0;
+      part(sphere, world, -0.59, 0.01, 0.04, leftWingReach, 0, leftWing, 0.2, 0.56, 0.25, feather);
       part(sphere, world, 0.59, 0.01, 0.04, 0, 0, rightWing, 0.2, 0.56, 0.25, feather);
 
       const step = mode === "static" ? 0 : isMoonwalk
