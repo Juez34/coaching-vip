@@ -103,7 +103,7 @@ export default function ChristmasAnimationPreview() {
             Le pingouin dessiné traverse l’écran. Ici, lance le twerk et son petit rythme, puis le gag : trois toc toc, gros plan au sourire moqueur, doigt d’honneur et fuite.
           </p>
           <div className="mt-4 inline-flex rounded-full border border-[#e68c6b]/30 bg-[#e68c6b]/10 px-3 py-1.5 text-xs font-semibold text-[#f3b49b]">
-            Rien sur cette page n’est publié en production
+            Lance chaque animation au clic pour voir son mouvement et entendre son son.
           </div>
         </header>
 
