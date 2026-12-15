@@ -145,3 +145,57 @@ body {
     overflow-y: auto;
   }
 }
+
+/* Christmas accents: fixed overlay, always transparent to touches and clicks. */
+.vip-christmas-decor {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.vip-christmas-garland {
+  position: absolute;
+  top: var(--vip-nav-height);
+  left: 0;
+  width: 100%;
+  height: 74px;
+  opacity: 0.72;
+}
+.vip-christmas-flake {
+  position: absolute;
+  top: -24px;
+  left: var(--flake-left);
+  color: rgba(239, 246, 255, 0.72);
+  font-size: var(--flake-size);
+  line-height: 1;
+  text-shadow: 0 0 10px rgba(208, 225, 255, 0.35);
+  animation: vip-christmas-fall var(--flake-duration) linear var(--flake-delay) infinite;
+  will-change: transform;
+}
+.vip-christmas-tree {
+  position: absolute;
+  right: max(8px, calc((100vw - 1240px) / 2 - 56px));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 52px;
+  height: 82px;
+  opacity: 0.62;
+  filter: drop-shadow(0 3px 12px rgba(226, 180, 102, 0.22));
+}
+@keyframes vip-christmas-fall {
+  0% { transform: translate3d(0, -3vh, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.78; }
+  85% { opacity: 0.48; }
+  100% { transform: translate3d(var(--flake-drift), 108vh, 0) rotate(240deg); opacity: 0; }
+}
+@media (max-width: 640px) {
+  .vip-christmas-garland { height: 56px; opacity: 0.88; }
+  .vip-christmas-tree { width: 42px; height: 66px; opacity: 0.48; }
+  .vip-christmas-flake { color: rgba(239, 246, 255, 0.58); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vip-christmas-flake { display: none; animation: none; }
+}
+@media print {
+  .vip-christmas-decor { display: none !important; }
+}
