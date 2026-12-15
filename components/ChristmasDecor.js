@@ -28,6 +28,7 @@ export default function ChristmasDecor() {
   const audioUnlockedRef = useRef(false);
 
   useEffect(() => {
+    if (window.location.pathname === "/christmas-demo") return undefined;
     const now = Date.now();
     if (now >= SEASON_END) {
       setSeasonActive(false);
