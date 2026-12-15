@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ChristmasPenguin3D from "./ChristmasPenguin3D";
 
 const SEASON_END = Date.parse("2027-01-02T00:00:00+01:00");
 
@@ -248,11 +249,6 @@ export default function ChristmasDecor() {
 
   if (!seasonActive) return null;
 
-  const image = penguin.mode === "twerk"
-    ? "/christmas-penguin-twerk.png"
-    : penguin.mode === "gag" || penguin.mode === "escape"
-      ? "/christmas-penguin-gesture.png"
-      : "/christmas-penguin.webp";
   const penguinClass = "vip-christmas-penguin vip-christmas-penguin--" + penguin.mode
     + (penguin.mode === "escape" && penguin.direction < 0 ? " vip-christmas-penguin--escape-left" : "");
 
@@ -273,7 +269,7 @@ export default function ChristmasDecor() {
             : "left " + penguin.duration + "ms linear, top " + penguin.duration + "ms linear, width 320ms ease, height 320ms ease, opacity 180ms ease",
         }}
       >
-        <img className="vip-christmas-penguin-image" src={image} alt="" />
+        <ChristmasPenguin3D mode={penguin.mode} direction={penguin.direction} />
       </div>
       <div className="vip-christmas-snow">
         {flakes.map(([left, delay, duration, drift, size], index) => (
