@@ -145,3 +145,144 @@ body {
     overflow-y: auto;
   }
 }
+
+
+
+/* Décorations de Noël : les calques restent transparents aux clics. */
+.vip-christmas-decor {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.vip-christmas-corner {
+  position: absolute;
+  top: var(--vip-nav-height, 72px);
+  right: 0;
+  width: clamp(184px, 19vw, 300px);
+  height: auto;
+  opacity: .92;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, .34));
+}
+body:has(.vip-homepage) .vip-christmas-corner {
+  top: 0;
+  width: clamp(184px, 19vw, 300px);
+}
+.vip-christmas-penguin {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  transform: scaleX(var(--penguin-direction, 1));
+  transform-origin: center bottom;
+  filter: drop-shadow(0 4px 9px rgba(0, 0, 0, .38));
+  will-change: left, top, width, height, transform, opacity;
+}
+.vip-christmas-penguin-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vip-christmas-penguin--dance .vip-christmas-penguin-image {
+  animation: vip-christmas-bop .55s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+}
+.vip-christmas-penguin--twerk .vip-christmas-penguin-image {
+  animation: vip-christmas-twerk .42s ease-in-out infinite;
+  transform-origin: center 82%;
+}
+.vip-christmas-penguin--gag {
+  z-index: 4;
+  animation: vip-christmas-closeup 1.85s cubic-bezier(.16,.76,.32,1) both;
+}
+.vip-christmas-penguin--gag::before {
+  content: "TOC  TOC";
+  position: absolute;
+  z-index: 2;
+  right: -12%;
+  top: 8%;
+  padding: .3em .6em;
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 999px;
+  background: rgba(15, 18, 27, .88);
+  color: #fff3dc;
+  font: 800 clamp(12px, 2vw, 18px)/1.2 system-ui, sans-serif;
+  letter-spacing: .08em;
+  transform: rotate(8deg);
+  box-shadow: 0 3px 14px rgba(0,0,0,.25);
+}
+.vip-christmas-penguin--escape {
+  z-index: 4;
+  animation: vip-christmas-escape-right .58s cubic-bezier(.55,.02,.9,.42) both;
+}
+.vip-christmas-penguin--escape-left {
+  animation-name: vip-christmas-escape-left;
+}
+.vip-christmas-penguin--hidden { opacity: 0 !important; }
+.vip-christmas-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.vip-christmas-flake {
+  position: absolute;
+  top: -24px;
+  left: var(--flake-left);
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 50%;
+  background: rgba(255, 249, 235, .8);
+  box-shadow: 0 0 4px 1px rgba(255, 237, 199, .28);
+  animation: vip-christmas-fall var(--flake-duration) linear var(--flake-delay) infinite;
+  will-change: transform;
+}
+@keyframes vip-christmas-fall {
+  0% { transform: translate3d(0, -3vh, 0); opacity: 0; }
+  12% { opacity: .72; }
+  82% { opacity: .48; }
+  100% { transform: translate3d(var(--flake-drift), 108vh, 0); opacity: 0; }
+}
+@keyframes vip-christmas-bop {
+  0% { transform: translateY(0) rotate(-5deg); }
+  45% { transform: translateY(-7%) rotate(5deg); }
+  100% { transform: translateY(1%) rotate(-2deg); }
+}
+@keyframes vip-christmas-twerk {
+  0%, 100% { transform: translateY(0) rotate(0) scaleY(1); }
+  22% { transform: translateY(2.5%) rotate(-5deg) scaleY(.96); }
+  50% { transform: translateY(-1%) rotate(4deg) scaleY(1.02); }
+  76% { transform: translateY(2.5%) rotate(-4deg) scaleY(.96); }
+}
+@keyframes vip-christmas-closeup {
+  0% { transform: scale(.2); opacity: 0; }
+  16% { transform: scale(1.08); opacity: 1; }
+  30%, 86% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.9); opacity: 1; }
+}
+@keyframes vip-christmas-escape-right {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: translateX(120vw) scale(.72); opacity: .35; }
+}
+@keyframes vip-christmas-escape-left {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: translateX(-120vw) scale(.72); opacity: .35; }
+}
+@media (max-width: 640px) {
+  .vip-christmas-corner { width: 168px; opacity: .82; }
+  body:has(.vip-homepage) .vip-christmas-corner { width: 168px; }
+  .vip-christmas-flake {
+    width: calc(var(--flake-size) * .68);
+    height: calc(var(--flake-size) * .68);
+  }
+  .vip-christmas-flake:nth-child(n + 11) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vip-christmas-flake,
+  .vip-christmas-penguin--dance .vip-christmas-penguin-image,
+  .vip-christmas-penguin--twerk .vip-christmas-penguin-image { animation: none !important; }
+  .vip-christmas-penguin { transition: none !important; }
+}
+@media print {
+  .vip-christmas-decor { display: none !important; }
+}
