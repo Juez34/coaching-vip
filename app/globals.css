@@ -151,9 +151,10 @@ body {
 .vip-christmas-decor { position: fixed; z-index: 30; inset: 0; overflow: hidden; pointer-events: none; }
 .vip-christmas-garland {
   position: absolute; top: var(--vip-nav-height, 72px); left: 0; display: block;
-  width: 100%; max-height: 184px; height: auto; object-fit: contain; object-position: center top;
+  width: 100%; height: 92px; object-fit: cover; object-position: center 54%;
   filter: drop-shadow(0 5px 13px rgba(0, 0, 0, .48));
 }
+body:has(.vip-homepage) .vip-christmas-garland { height: 112px; }
 .vip-christmas-tree {
   position: absolute; right: max(-24px, calc((100vw - 1440px) / 2 - 60px));
   bottom: max(-22px, env(safe-area-inset-bottom)); width: clamp(190px, 23vw, 330px);
@@ -178,7 +179,8 @@ body {
 body:has(.vip-homepage) .vip-christmas-tree { display: none; }
 body:has(.vip-homepage) .vip-christmas-garland { top: 76px; }
 @media (max-width: 640px) {
-  .vip-christmas-garland { top: var(--vip-nav-height, 68px); max-height: 126px; }
+  .vip-christmas-garland { top: var(--vip-nav-height, 68px); height: 76px; }
+  body:has(.vip-homepage) .vip-christmas-garland { height: 84px; }
   .vip-christmas-tree {
     right: -34px; bottom: max(-26px, env(safe-area-inset-bottom)); width: 178px;
     height: 190px; opacity: .34;
