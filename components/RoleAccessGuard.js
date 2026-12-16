@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -14,66 +14,82 @@ const roleHome = (role) => {
 export default function RoleAccessGuard({ expectedRole, children }) {
   const router = useRouter();
   const [state, setState] = useState("checking");
-
-  const verifyAccess = useCallback(async () => {
-    setState("checking");
-    const { data: { user } = {}, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      router.replace("/");
-      return;
-    }
-
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profileError || !profile?.role) {
-      setState("error");
-      return;
-    }
-
-    if (profile.role !== expectedRole) {
-      router.replace(roleHome(profile.role));
-      return;
-    }
-
-    setState("ready");
-  }, [expectedRole, router]);
+  const verifiedUser = useRef(null);
 
   useEffect(() => {
     let active = true;
-    const runCheck = async () => {
-      if (!active) return;
-      await verifyAccess();
+    let generation = 0;
+    let scheduled;
+    verifiedUser.current = null;
+
+    const verify = async () => {
+      const current = ++generation;
+      const isCurrent = () => active && current === generation;
+      if (!verifiedUser.current) setState("checking");
+      try {
+        const { data: { user } = {}, error } = await supabase.auth.getUser();
+        if (!isCurrent()) return;
+        if (error || !user) {
+          const { data: { session } = {} } = await supabase.auth.getSession();
+          if (!isCurrent()) return;
+          if (!session) {
+            verifiedUser.current = null;
+            router.replace("/");
+          } else if (verifiedUser.current !== session.user.id) {
+            setState("error");
+          }
+          return;
+        }
+        if (verifiedUser.current === user.id) return;
+
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles").select("role").eq("id", user.id).maybeSingle();
+        if (!isCurrent()) return;
+        if (profileError || !profile?.role) {
+          if (!verifiedUser.current) setState("error");
+          return;
+        }
+        if (profile.role !== expectedRole) {
+          verifiedUser.current = null;
+          setState("checking");
+          router.replace(roleHome(profile.role));
+          return;
+        }
+        verifiedUser.current = user.id;
+        setState("ready");
+      } catch {
+        if (isCurrent() && !verifiedUser.current) setState("error");
+      }
     };
 
-    runCheck();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    verify();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        generation += 1;
+        verifiedUser.current = null;
+        setState("checking");
         router.replace("/");
-      } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        // Let Supabase finish its auth event before making another client request.
-        window.setTimeout(runCheck, 0);
+      } else if ((event === "SIGNED_IN" || event === "USER_UPDATED") &&
+        session?.user?.id && session.user.id !== verifiedUser.current) {
+        if (verifiedUser.current) {
+          generation += 1;
+          verifiedUser.current = null;
+          setState("checking");
+        }
+        clearTimeout(scheduled);
+        scheduled = window.setTimeout(verify, 0);
       }
     });
 
-    const onReturn = () => runCheck();
-    window.addEventListener("popstate", onReturn);
-    window.addEventListener("pageshow", onReturn);
-    window.addEventListener("focus", onReturn);
-
     return () => {
       active = false;
+      generation += 1;
+      clearTimeout(scheduled);
       subscription.unsubscribe();
-      window.removeEventListener("popstate", onReturn);
-      window.removeEventListener("pageshow", onReturn);
-      window.removeEventListener("focus", onReturn);
     };
-  }, [router, verifyAccess]);
+  }, [expectedRole, router]);
 
+  // Keep the mounted page intact when the browser switches tabs or refreshes a token.
   if (state === "ready") return children;
 
   return (
@@ -83,7 +99,7 @@ export default function RoleAccessGuard({ expectedRole, children }) {
       ) : (
         <div className="max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center">
           <p className="font-semibold text-white">Impossible de vérifier ton profil.</p>
-          <p className="mt-2 text-sm text-slate-400">Actualise la page ou reconnecte-toi pour retrouver le bon espace.</p>
+          <p className="mt-2 text-sm text-slate-400">Vérifie ta connexion puis réessaie.</p>
           <button type="button" onClick={() => router.replace("/")} className="mt-4 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">
             Aller à la connexion
           </button>

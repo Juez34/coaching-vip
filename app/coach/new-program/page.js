@@ -15,6 +15,7 @@ import DatePickerField from "../../../components/DatePickerField";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../lib/exerciseFormat";
 import { collectSessionProgressRows, groupProgressByMovement, normalizeMovementName } from "../../../lib/sessionProgress";
 import { sendPushNotificationSignal } from "../../../lib/pushNotifications";
+import { useLocalDraft } from "../../../lib/useLocalDraft";
 
 function NewProgramForm() {
   const router = useRouter();
@@ -39,8 +40,7 @@ function NewProgramForm() {
   const [progressMovementSearch, setProgressMovementSearch] = useState("");
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [movementCategoryMap, setMovementCategoryMap] = useState({});
-  const draftKeyRef = useRef(null);
-  const draftReadyRef = useRef(false);
+  const [loadedSourceId, setLoadedSourceId] = useState(null);
   const markUnsavedChanges = () => {
     hasUnsavedChangesRef.current = true;
   };
@@ -62,6 +62,23 @@ function NewProgramForm() {
   const [exercises, setExercises] = useState([
     { name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: null }
   ]);
+
+  const clearDraft = useLocalDraft({
+    scope: "coach-new:" + searchParams.toString(),
+    enabled: !fetchingStudents && (!sourceProgramId || loadedSourceId === sourceProgramId),
+    persist: hasUnsavedChangesRef.current,
+    value: { title, scheduledDate, selectedStudentId, selectedClientId, exercises },
+    restore: (saved) => {
+      if (typeof saved.title === "string") setTitle(saved.title);
+      if (typeof saved.scheduledDate === "string") setScheduledDate(saved.scheduledDate);
+      if (typeof saved.selectedStudentId === "string") setSelectedStudentId(saved.selectedStudentId);
+      if (typeof saved.selectedClientId === "string") setSelectedClientId(saved.selectedClientId);
+      if (Array.isArray(saved.exercises) && saved.exercises.length) setExercises(saved.exercises);
+      const student = students.find((item) => item.id === (saved.selectedClientId || saved.selectedStudentId));
+      setSelectedStudentRecords(student?.personal_records || {});
+      hasUnsavedChangesRef.current = true;
+    }
+  });
 
   useLayoutEffect(() => {
     formUrlRef.current = window.location.href;
@@ -104,7 +121,7 @@ function NewProgramForm() {
       if (hasUnsavedChangesRef.current && !window.confirm(warning)) return;
 
       hasUnsavedChangesRef.current = false;
-      if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
+      clearDraft();
       router.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
@@ -121,37 +138,7 @@ function NewProgramForm() {
         window.removeEventListener("popstate", warnBeforeBack, true);
       }
     };
-  }, [router]);
-
-  useEffect(() => {
-    if (sourceProgramId) return;
-    const key = `coaching-vip:new-program-draft:${window.location.pathname}${window.location.search}`;
-    draftKeyRef.current = key;
-    try {
-      const saved = window.sessionStorage.getItem(key);
-      if (saved) {
-        const draft = JSON.parse(saved);
-        if (typeof draft.title === "string") setTitle(draft.title);
-        if (typeof draft.scheduledDate === "string") setScheduledDate(draft.scheduledDate);
-        if (typeof draft.selectedStudentId === "string") setSelectedStudentId(draft.selectedStudentId);
-        if (typeof draft.selectedClientId === "string") setSelectedClientId(draft.selectedClientId);
-        if (Array.isArray(draft.exercises) && draft.exercises.length) setExercises(draft.exercises);
-        hasUnsavedChangesRef.current = true;
-      }
-    } catch (error) {
-      console.warn("Impossible de restaurer le brouillon de séance :", error);
-    }
-    draftReadyRef.current = true;
-  }, [sourceProgramId]);
-
-  useEffect(() => {
-    if (!draftReadyRef.current || !draftKeyRef.current) return;
-    try {
-      window.sessionStorage.setItem(draftKeyRef.current, JSON.stringify({ title, scheduledDate, selectedStudentId, selectedClientId, exercises }));
-    } catch (error) {
-      console.warn("Impossible d’enregistrer le brouillon de séance :", error);
-    }
-  }, [title, scheduledDate, selectedStudentId, selectedClientId, exercises]);
+  }, [router, clearDraft]);
 
   useEffect(() => {
     if (!sourceProgramId) return;
@@ -167,6 +154,7 @@ function NewProgramForm() {
       const sourceExercises = (data.exercises || []).sort((a, b) => (a.order_index ?? a.id) - (b.order_index ?? b.id));
       const counts = sourceExercises.reduce((acc, exercise) => ({ ...acc, [exercise.order_index]: (acc[exercise.order_index] || 0) + 1 }), {});
       setExercises(sourceExercises.length ? sourceExercises.map(({ name, sets, reps, target_weight, coach_comment, video_links, order_index }) => ({ name: name || "", sets: String(sets || "3"), reps: String(reps || "10"), target_weight: target_weight || "", coach_comment: coach_comment || "", video_links: Array.isArray(video_links) ? video_links : [], superset_group: counts[order_index] > 1 ? `group-${order_index}` : null })) : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "", video_links: [], superset_group: null }]);
+      setLoadedSourceId(sourceProgramId);
     };
     loadSourceProgram();
   }, [sourceProgramId, initialStudentId]);
@@ -463,7 +451,7 @@ function NewProgramForm() {
 
       await sendPushNotificationSignal("session_created", program.id);
       hasUnsavedChangesRef.current = false;
-      if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
+      clearDraft();
       window.location.assign(studentDashboardPathRef.current);
     } catch (err) {
       console.error("Erreur soumission :", err);
@@ -513,7 +501,7 @@ function NewProgramForm() {
           if (loading) return;
           if (hasUnsavedChangesRef.current && !window.confirm("Des modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) return;
           hasUnsavedChangesRef.current = false;
-          if (draftKeyRef.current) window.sessionStorage.removeItem(draftKeyRef.current);
+          clearDraft();
           window.location.assign(studentDashboardPathRef.current);
         }}
         className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6 transition-colors"
