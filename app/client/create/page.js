@@ -6,6 +6,7 @@ import Link from "next/link";
 import DatePickerField from "../../../components/DatePickerField";
 import { localDateKey, localDateInputValue } from "../../../lib/sessionCalendar";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../lib/exerciseFormat";
+import { useLocalDraft } from "../../../lib/useLocalDraft";
 
 export default function ClientCreateWorkoutPage() {
   const [title, setTitle] = useState("");
@@ -23,16 +24,35 @@ export default function ClientCreateWorkoutPage() {
   const [markAsCompleted, setMarkAsCompleted] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [draftSourceReady, setDraftSourceReady] = useState(false);
+  const [coachesLoaded, setCoachesLoaded] = useState(false);
   const editUrlRef = useRef(null);
+
+  const clearDraft = useLocalDraft({
+    scope: "client-form:" + (editId || "new"),
+    enabled: draftSourceReady && coachesLoaded && !isLocked,
+    persist: hasUnsavedChanges,
+    value: { title, coachNote, sessionDate, selectedCoachIds, exercises, markAsCompleted },
+    restore: (saved) => {
+      if (typeof saved.title === "string") setTitle(saved.title);
+      if (typeof saved.coachNote === "string") setCoachNote(saved.coachNote);
+      if (typeof saved.sessionDate === "string") setSessionDate(saved.sessionDate);
+      if (Array.isArray(saved.selectedCoachIds)) setSelectedCoachIds(saved.selectedCoachIds);
+      if (Array.isArray(saved.exercises) && saved.exercises.length) setExercises(saved.exercises);
+      if (typeof saved.markAsCompleted === "boolean") setMarkAsCompleted(saved.markAsCompleted);
+      setHasUnsavedChanges(true);
+    }
+  });
 
   useEffect(() => {
     setSessionDate(localDateKey(new Date()) || "");
     const id = new URLSearchParams(window.location.search).get("edit");
     if (id) setEditId(id);
+    else setDraftSourceReady(true);
   }, []);
 
   useEffect(() => {
-    if (!editId || !hasUnsavedChanges || loading) return undefined;
+    if (!hasUnsavedChanges || loading) return undefined;
     editUrlRef.current = window.location.href;
     const warnBeforeUnload = (event) => { event.preventDefault(); event.returnValue = ""; };
     const warnBeforeBack = (event) => {
@@ -40,6 +60,8 @@ export default function ClientCreateWorkoutPage() {
         event.stopImmediatePropagation();
         event.preventDefault();
         window.history.pushState({}, "", editUrlRef.current || window.location.href);
+      } else {
+        clearDraft();
       }
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
@@ -48,7 +70,7 @@ export default function ClientCreateWorkoutPage() {
       window.removeEventListener("beforeunload", warnBeforeUnload);
       window.removeEventListener("popstate", warnBeforeBack, true);
     };
-  }, [editId, hasUnsavedChanges, loading]);
+  }, [hasUnsavedChanges, loading, clearDraft]);
 
   useEffect(() => {
     if (!editId) return;
@@ -74,6 +96,7 @@ export default function ClientCreateWorkoutPage() {
         const existingLog = logs?.[0]?.id || null;
         setIsLocked(Boolean(existingLog));
         setMarkAsCompleted(Boolean(existingLog));
+        setDraftSourceReady(true);
       } catch (error) {
         alert(error.message || "Impossible de charger cette séance.");
         window.location.assign("/client");
@@ -99,9 +122,9 @@ export default function ClientCreateWorkoutPage() {
       const { data: coaches } = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
       const ordered = (coaches || []).sort((a, b) => a.id === profile?.coach_id ? -1 : b.id === profile?.coach_id ? 1 : (a.full_name || "").localeCompare(b.full_name || ""));
       setAvailableCoaches(ordered);
-      if (profile?.coach_id && ids.includes(profile.coach_id)) setSelectedCoachIds([profile.coach_id]);
+      if (!new URLSearchParams(window.location.search).has("edit") && profile?.coach_id && ids.includes(profile.coach_id)) setSelectedCoachIds([profile.coach_id]);
     }
-    loadCoaches().catch((error) => console.error("Erreur de chargement des coachs :", error));
+    loadCoaches().catch((error) => console.error("Erreur de chargement des coachs :", error)).finally(() => setCoachesLoaded(true));
   }, []);
 
   // Ajouter dynamiquement un champ d'exercice
@@ -215,6 +238,7 @@ export default function ClientCreateWorkoutPage() {
         const { error } = await supabase.from("workout_logs").insert([{ program_id: programId, user_id: user.id, completed_at: sessionDate ? new Date(sessionDate + "T12:00:00").toISOString() : new Date().toISOString(), duration_seconds: 0, completed_sets: completedSets, actual_performances: actualPerformances, student_comment: coachNote.trim() || null, status: "completed" }]);
         if (error) throw error;
       }
+      clearDraft();
       setHasUnsavedChanges(false);
       alert(editId ? "Séance libre modifiée." : markAsCompleted ? "Séance libre enregistrée comme réalisée." : "Séance personnelle créée avec succès ! 💪");
       window.location.href = "/client";
@@ -226,7 +250,7 @@ export default function ClientCreateWorkoutPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 max-w-2xl mx-auto pb-24">
       {/* Bouton de retour */}
-      <Link href="/client" onClick={(event) => { if (editId && hasUnsavedChanges && !loading && !window.confirm("Tes modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault(); }} className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6">
+      <Link href="/client" onClick={(event) => { if (hasUnsavedChanges && !loading) { if (!window.confirm("Tes modifications ne sont pas enregistrées. Quitter cette page et les perdre ?")) event.preventDefault(); else clearDraft(); } }} className="inline-flex items-center gap-2 text-xs font-bold text-slate-400 hover:text-amber-400 mb-6">
         <ArrowLeft className="w-4 h-4" />
         <span>Retour à mes séances</span>
       </Link>
@@ -239,7 +263,7 @@ export default function ClientCreateWorkoutPage() {
         {isLocked && <div role="alert" className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-100">Cette séance est déjà réalisée : elle est verrouillée et ne peut plus être modifiée. <Link href={`/client/history/${editId}`} className="ml-1 font-bold underline">Consulter le bilan</Link></div>}
       </div>
 
-      <form onSubmit={handleCreatePersonalWorkout} onChangeCapture={() => { if (editId) setHasUnsavedChanges(true); }} onClickCapture={(event) => { if (editId && event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
+      <form onSubmit={handleCreatePersonalWorkout} onChangeCapture={() => setHasUnsavedChanges(true)} onClickCapture={(event) => { if (event.target.closest('button[type="button"]')) setHasUnsavedChanges(true); }} className="space-y-6">
         <fieldset disabled={isLocked || loadingExisting} className="space-y-6 disabled:opacity-60">
         {/* Infos principales */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">

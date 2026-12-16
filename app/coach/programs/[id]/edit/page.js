@@ -11,12 +11,14 @@ import ExerciseVideoLinksEditor from "../../../../../components/ExerciseVideoLin
 import { normalizeExerciseVideoLinks } from "../../../../../lib/exerciseVideoLinks";
 import { findPersonalRecord, getPersonalRecord, hasPersonalRecord, PERSONAL_RECORD_EXERCISES } from "../../../../../lib/personalRecords";
 import { getExerciseFormat, isOpenFormatExercise, parseTabataDetails, serializeTabataDetails } from "../../../../../lib/exerciseFormat";
+import { useLocalDraft } from "../../../../../lib/useLocalDraft";
 
 function EditProgramForm() {
   const { id: programId } = useParams();
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
+  const [loadedProgramId, setLoadedProgramId] = useState(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   savingRef.current = saving;
@@ -42,6 +44,21 @@ function EditProgramForm() {
   const [studentRecords, setStudentRecords] = useState({});
   const [trackedMovements, setTrackedMovements] = useState([]);
   const [exercises, setExercises] = useState([]);
+
+  const clearDraft = useLocalDraft({
+    scope: "coach-edit:" + programId,
+    enabled: Boolean(programId && loadedProgramId === programId && !isLocked),
+    persist: hasUnsavedChanges,
+    value: { title, scheduledDate, studentId, clientId, exercises },
+    restore: (saved) => {
+      if (typeof saved.title === "string") setTitle(saved.title);
+      if (typeof saved.scheduledDate === "string") setScheduledDate(saved.scheduledDate);
+      if (typeof saved.studentId === "string" || saved.studentId === null) setStudentId(saved.studentId);
+      if (typeof saved.clientId === "string" || saved.clientId === null) setClientId(saved.clientId);
+      if (Array.isArray(saved.exercises) && saved.exercises.length) setExercises(saved.exercises);
+      markUnsavedChanges();
+    }
+  });
 
   useLayoutEffect(() => {
     if (loading || isLocked) return undefined;
@@ -86,6 +103,7 @@ function EditProgramForm() {
 
       hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
+      clearDraft();
       router.replace(studentDashboardPathRef.current);
     };
     window.addEventListener("beforeunload", warnBeforeUnload);
@@ -102,7 +120,7 @@ function EditProgramForm() {
         window.removeEventListener("popstate", warnBeforeBack, true);
       }
     };
-  }, [loading, isLocked, router]);
+  }, [loading, isLocked, router, clearDraft]);
 
   async function fetchProgramData() {
     try {
@@ -169,6 +187,7 @@ function EditProgramForm() {
             }))
           : [{ name: "", sets: "3", reps: "10", target_weight: "", coach_comment: "" }]
       );
+      setLoadedProgramId(programId);
     } catch (err) {
       console.error("Erreur de chargement du programme :", err);
     } finally {
@@ -304,6 +323,7 @@ function EditProgramForm() {
 
       hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
+      clearDraft();
       router.refresh();
       router.push(`/coach/students/${clientId || studentId}`);
     } catch (err) {
